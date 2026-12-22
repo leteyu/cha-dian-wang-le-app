@@ -77,68 +77,68 @@ const MESH_SKINS: MeshSkin[] = [
   {
     id: 0,
     name: '晨曦金',
-    gradStart: '#FFEFC2',
-    gradMid: '#FFD68A',
-    gradEnd: '#F2AE57',
-    orbA: '#78FF9F43',
-    orbB: '#58FFF8E1',
+    gradStart: '#CCFFEFC2',
+    gradMid: '#B5FFD68A',
+    gradEnd: '#C4F2AE57',
+    orbA: '#68FF9F43',
+    orbB: '#52FFF8E1',
     inkPrimary: '#24180A',
-    inkSecondary: '#664920',
+    inkSecondary: '#593F1B',
   },
   {
     id: 1,
     name: '冰川蓝',
-    gradStart: '#DCEBFF',
-    gradMid: '#B3D6FF',
-    gradEnd: '#77B2FA',
-    orbA: '#704F9CF9',
-    orbB: '#5CE2CEFF',
-    inkPrimary: '#101B2E',
-    inkSecondary: '#375075',
+    gradStart: '#CCDCEBFF',
+    gradMid: '#B2B3D6FF',
+    gradEnd: '#C277B2FA',
+    orbA: '#664F9CF9',
+    orbB: '#54E2CEFF',
+    inkPrimary: '#0F1B2E',
+    inkSecondary: '#2E486E',
   },
   {
     id: 2,
     name: '青柠绿',
-    gradStart: '#D5F7E6',
-    gradMid: '#99E4BC',
-    gradEnd: '#C8DF78',
-    orbA: '#6E3FD18C',
-    orbB: '#66F5E47C',
-    inkPrimary: '#10241A',
-    inkSecondary: '#2F5C45',
+    gradStart: '#CCD5F7E6',
+    gradMid: '#B299E4BC',
+    gradEnd: '#C2C8DF78',
+    orbA: '#643FD18C',
+    orbB: '#5AF5E47C',
+    inkPrimary: '#0E2419',
+    inkSecondary: '#28523D',
   },
   {
     id: 3,
     name: '樱桃粉',
-    gradStart: '#FFE0E8',
-    gradMid: '#FAB3C5',
-    gradEnd: '#F2857D',
-    orbA: '#74EC6E78',
-    orbB: '#5CFDC896',
-    inkPrimary: '#291318',
-    inkSecondary: '#6E3D47',
+    gradStart: '#CCFFE0E8',
+    gradMid: '#B4FAB3C5',
+    gradEnd: '#C4F2857D',
+    orbA: '#68EC6E78',
+    orbB: '#54FDC896',
+    inkPrimary: '#291218',
+    inkSecondary: '#66343F',
   },
   {
     id: 4,
     name: '星云紫',
-    gradStart: '#E9E2FF',
-    gradMid: '#CAB7FF',
-    gradEnd: '#91A5FB',
-    orbA: '#708E79FA',
-    orbB: '#5CF2B5DC',
-    inkPrimary: '#19132B',
-    inkSecondary: '#4B3E70',
+    gradStart: '#CCE9E2FF',
+    gradMid: '#B4CAB7FF',
+    gradEnd: '#C291A5FB',
+    orbA: '#668E79FA',
+    orbB: '#54F2B5DC',
+    inkPrimary: '#18112B',
+    inkSecondary: '#433569',
   },
   {
     id: 5,
     name: '琥珀桃',
-    gradStart: '#FFE5CF',
-    gradMid: '#FCC094',
-    gradEnd: '#F39062',
-    orbA: '#72F07D4B',
-    orbB: '#58A8DCF2',
+    gradStart: '#CCFFE5CF',
+    gradMid: '#B4FCC094',
+    gradEnd: '#C4F39062',
+    orbA: '#66F07D4B',
+    orbB: '#52A8DCF2',
     inkPrimary: '#26160D',
-    inkSecondary: '#69402B',
+    inkSecondary: '#613924',
   },
 ];
 
@@ -435,7 +435,8 @@ struct PortraitCardFace {
         [meshSkinById(this.vm.skinId).gradEnd, 1.0]
       ]
     })
-    .border({ width: 1.1, color: '#9EFFFFFF' })
+    .border({ width: 1.2, color: '#B8FFFFFF' })
+    .backdropBlur(18)
     .shadow(Elevation.cardHero())
     .renderGroup(true)
   }
@@ -2124,7 +2125,8 @@ export struct WalletCarouselView {
         [skin.gradEnd, 1.0]
       ]
     })
-    .border({ width: 1.1, color: '#9EFFFFFF' })
+    .border({ width: 1.2, color: '#B8FFFFFF' })
+    .backdropBlur(18)
     .shadow(Elevation.cardHero())
     .margin({ top: CAROUSEL_TOP_Y })
     .translate({ y: this.morphY })
@@ -2190,7 +2192,8 @@ export struct WalletCarouselView {
         [skin.gradEnd, 1.0]
       ]
     })
-    .border({ width: 1.1, color: '#9EFFFFFF' })
+    .border({ width: 1.2, color: '#B8FFFFFF' })
+    .backdropBlur(18)
     .shadow(Elevation.cardHero())
     .scale({ x: this.cardSwatchScale * this.morphLandscapeScale, y: this.cardSwatchScale * this.morphLandscapeScale })
     .opacity(this.morphPhase === 'open' ? 1 : this.morphLandscapeAlpha)
