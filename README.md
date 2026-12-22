@@ -12,8 +12,8 @@
 
 | 平台 | 最新版本 | 包名 | 获取方式 |
 | :--- | :--- | :--- | :--- |
-| **Android** | `v5.0.2` (`502`) | `com.chadianwangle.app` | 👉 [下载签名 APK（174 KB）](https://github.com/leteyu/cha-dian-wang-le-app/releases/download/v5.0.2/chadianwangle-v5.0.2-signed.apk)（Android 8.0+，SHA-256 `40db9ff6…f1a7`） |
-| **HarmonyOS NEXT** | `v3.4.2` (`3004002`) | `com.chadianwang.reminder` | 🔧 **不分发预签名 HAP** · 拉取 [`harmonyos/`](./harmonyos) 源码使用 DevEco Studio 自行签名构建，或等待后续正式上架 **华为应用市场（AppGallery）**，敬请期待！ |
+| **Android** | `v5.0.3` (`503`) | `com.chadianwangle.app` | 👉 [下载签名 APK（174 KB）](https://github.com/leteyu/cha-dian-wang-le-app/releases/download/v5.0.3/chadianwangle-v5.0.3-signed.apk)（Android 8.0+，SHA-256 `5ea8bff8…c5b5`） |
+| **HarmonyOS NEXT** | `v3.4.3` (`3004003`) | `com.chadianwang.reminder` | 🔧 **不分发预签名 HAP** · 拉取 [`harmonyos/`](./harmonyos) 源码使用 DevEco Studio 自行签名构建，或等待后续正式上架 **华为应用市场（AppGallery）**，敬请期待！ |
 
 ---
 
@@ -21,8 +21,8 @@
 
 ```text
 cha-dian-wang-le-app/
-├── harmonyos/          # HarmonyOS NEXT v3.4.2（100% ArkTS / ArkUI 原生工程，API 24+）
-└── android/            # Android v5.0.2（原生 Java 外壳 + 离线本地资源，Android 8.0+）
+├── harmonyos/          # HarmonyOS NEXT v3.4.3（100% ArkTS / ArkUI 原生工程，API 24+）
+└── android/            # Android v5.0.3（原生 Java 外壳 + 离线本地资源，Android 8.0+）
 ```
 
 ## 核心设计 & 功能亮点
@@ -44,7 +44,7 @@ cha-dian-wang-le-app/
 3. 连接 HarmonyOS NEXT 真机或模拟器，点击运行或执行 `hvigorw assembleHap`。
 
 ### Android（[`android/`](./android)）
-1. 直接前往 [Releases](https://github.com/leteyu/cha-dian-wang-le-app/releases/tag/v5.0.2) 下载已签名的 `chadianwangle-v5.0.2-signed.apk`。
+1. 直接前往 [Releases](https://github.com/leteyu/cha-dian-wang-le-app/releases/tag/v5.0.3) 下载已签名的 `chadianwangle-v5.0.3-signed.apk`。
 2. 如需自行编译，确保已安装 JDK 17+ 与 Android SDK（API 35+），配置签名密钥后在 `android/` 目录执行 `.\build-apk.ps1`。
 
 ## 相关链接
