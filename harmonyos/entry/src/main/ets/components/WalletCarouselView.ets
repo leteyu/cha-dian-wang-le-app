@@ -2584,7 +2584,158 @@ export struct WalletCarouselView {
           .opacity(this.detailTier1Opacity)
           .translate({ y: this.detailTier1Y })
 
-          // 3. Live 6-Skin Iridescent Customizer Card (1:1 Android #cd-skin-picker)
+          // 3. High-Priority Task Details & Source Metadata Card (Elevated to #1 content card)
+          Column({ space: 4 }) {
+            Row() {
+              Text('任务详情与来源')
+                .fontSize(14)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(Palette.textPrimary)
+              Blank()
+              Text(this.taskBigMetric(task))
+                .fontSize(12)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(Palette.accent)
+                .fontFeature(TABULAR_NUMS)
+            }
+            .width('100%')
+            .padding({ bottom: 6 })
+
+            if (task.source === 'chaoxing') {
+              this.buildDetailListRow(
+                $r('app.media.ic_sync'),
+                Palette.accentSoft,
+                Palette.accent,
+                '在学习通官方页面打开',
+                '直达课程作业或考试详情页',
+                '前往 ›',
+                () => {
+                  this.onOpenExternal(task);
+                }
+              )
+              Divider().color(Palette.border)
+            }
+
+            this.buildModalSpecRow('课程', this.courseDisplay(task))
+            this.buildModalSpecRow('来源', task.source === 'chaoxing' ? '学习通只读同步' : '本机创建')
+            if (task.dueAt.length > 0) {
+              this.buildModalSpecRow('截止时间', this.fullTimeLabel(task.dueAt))
+            }
+            if (task.startAt.length > 0) {
+              this.buildModalSpecRow('开始时间', this.fullTimeLabel(task.startAt))
+            }
+            if (task.sourceStatus.length > 0) {
+              this.buildModalSpecRow('平台状态', task.sourceStatus)
+            }
+            if (taskScoreText(task).length > 0) {
+              this.buildModalSpecRow('成绩', taskScoreText(task))
+            }
+            if (task.semester.length > 0) {
+              this.buildModalSpecRow('学期', task.semester)
+            }
+            if (taskFactText(task).length > 0) {
+              this.buildModalSpecRow('详细信息', taskFactText(task))
+            }
+            if (task.note.length > 0) {
+              this.buildModalSpecRow('备注', task.note)
+            }
+
+            if (!isTaskDone(task)) {
+              Divider().color(Palette.border)
+              this.buildDetailListRow(
+                $r('app.media.ic_clock'),
+                Palette.tonalSurface,
+                Palette.textPrimary,
+                '截止时间延后 1 天',
+                task.dueAt.length > 0 ? `当前 ${this.timeLabel(task.dueAt)}` : '设置并推迟一天',
+                '+1天',
+                () => {
+                  this.onDeferTask(task.id);
+                }
+              )
+            }
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 13, bottom: 13 })
+          .borderRadius(20)
+          .backgroundColor(Palette.surface)
+          .border({ width: 0.9, color: Palette.glassBorder })
+          .shadow(Elevation.card())
+          .opacity(this.detailTier1Opacity)
+          .translate({ y: this.detailTier1Y })
+
+          // 4. Learning Progress Control Card with Slider + 5 Stops (1:1 Android)
+          Column({ space: 10 }) {
+            Row() {
+              Text('学习推进进度')
+                .fontSize(13.5)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(Palette.textPrimary)
+              Blank()
+              Text(`${task.progress}%`)
+                .fontSize(15)
+                .fontWeight(FontWeight.Bolder)
+                .fontColor(Palette.textPrimary)
+                .fontFeature(TABULAR_NUMS)
+            }
+            .width('100%')
+
+            Slider({
+              value: task.progress,
+              min: 0,
+              max: 100,
+              step: 5,
+              style: SliderStyle.OutSet
+            })
+              .width('100%')
+              .selectedColor(Palette.inkBtnBg)
+              .trackColor(Palette.tonalSurface)
+              .blockColor(Palette.surface)
+              .onChange((val: number, mode: SliderChangeMode) => {
+                if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
+                  this.onUpdateProgress(task.id, Math.round(val));
+                }
+              })
+
+            Row({ space: 6 }) {
+              ForEach(PROGRESS_STOPS, (stop: number) => {
+                Text(`${stop}%`)
+                  .fontSize(11.5)
+                  .fontWeight(task.progress === stop ? FontWeight.Bold : FontWeight.Medium)
+                  .fontColor(task.progress === stop ? Palette.inkBtnFg : Palette.textSecondary)
+                  .backgroundColor(task.progress === stop ? Palette.inkBtnBg : Palette.tonalSurface)
+                  .fontFeature(TABULAR_NUMS)
+                  .textAlign(TextAlign.Center)
+                  .padding({ top: 7, bottom: 7 })
+                  .borderRadius(Radius.pill)
+                  .layoutWeight(1)
+                  .scale({ x: this.pressedProgressStop === stop ? PressScale.button : 1.0, y: this.pressedProgressStop === stop ? PressScale.button : 1.0 })
+                  .animation(stateAnim())
+                  .onTouch((event: TouchEvent) => {
+                    if (event.type === TouchType.Down) {
+                      this.pressedProgressStop = stop;
+                    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+                      this.pressedProgressStop = -1;
+                    }
+                  })
+                  .onClick(() => {
+                    Haptics.tick();
+                    this.onUpdateProgress(task.id, stop);
+                  })
+              }, (stop: number) => `exp-stop-${stop}`)
+            }
+            .width('100%')
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 13, bottom: 13 })
+          .borderRadius(20)
+          .backgroundColor(Palette.surface)
+          .border({ width: 0.9, color: Palette.glassBorder })
+          .shadow(Elevation.card())
+          .opacity(this.detailTier2Opacity)
+          .translate({ y: this.detailTier2Y })
+
+          // 5. Live 6-Skin Iridescent Customizer Card (Cosmetic — placed below functional details)
           Column({ space: 10 }) {
             Row() {
               Text('虹彩皮肤自定义')
@@ -2661,145 +2812,6 @@ export struct WalletCarouselView {
             }
             .width('100%')
             .justifyContent(FlexAlign.SpaceBetween)
-          }
-          .width('100%')
-          .padding({ left: 14, right: 14, top: 13, bottom: 13 })
-          .borderRadius(20)
-          .backgroundColor(Palette.surface)
-          .border({ width: 0.9, color: Palette.glassBorder })
-          .shadow(Elevation.card())
-          .opacity(this.detailTier2Opacity)
-          .translate({ y: this.detailTier2Y })
-
-          // 4. Learning Progress Control Card with Slider + 5 Stops (1:1 Android)
-          Column({ space: 10 }) {
-            Row() {
-              Text('学习推进进度')
-                .fontSize(13.5)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(Palette.textPrimary)
-              Blank()
-              Text(`${task.progress}%`)
-                .fontSize(15)
-                .fontWeight(FontWeight.Bolder)
-                .fontColor(Palette.textPrimary)
-                .fontFeature(TABULAR_NUMS)
-            }
-            .width('100%')
-
-            Slider({
-              value: task.progress,
-              min: 0,
-              max: 100,
-              step: 5,
-              style: SliderStyle.OutSet
-            })
-              .width('100%')
-              .selectedColor(Palette.inkBtnBg)
-              .trackColor(Palette.tonalSurface)
-              .blockColor(Palette.surface)
-              .onChange((val: number, mode: SliderChangeMode) => {
-                if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
-                  this.onUpdateProgress(task.id, Math.round(val));
-                }
-              })
-
-            Row({ space: 6 }) {
-              ForEach(PROGRESS_STOPS, (stop: number) => {
-                Text(`${stop}%`)
-                  .fontSize(11.5)
-                  .fontWeight(task.progress === stop ? FontWeight.Bold : FontWeight.Medium)
-                  .fontColor(task.progress === stop ? Palette.inkBtnFg : Palette.textSecondary)
-                  .backgroundColor(task.progress === stop ? Palette.inkBtnBg : Palette.tonalSurface)
-                  .fontFeature(TABULAR_NUMS)
-                  .textAlign(TextAlign.Center)
-                  .padding({ top: 7, bottom: 7 })
-                  .borderRadius(Radius.pill)
-                  .layoutWeight(1)
-                  .scale({ x: this.pressedProgressStop === stop ? PressScale.button : 1.0, y: this.pressedProgressStop === stop ? PressScale.button : 1.0 })
-                  .animation(stateAnim())
-                  .onTouch((event: TouchEvent) => {
-                    if (event.type === TouchType.Down) {
-                      this.pressedProgressStop = stop;
-                    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-                      this.pressedProgressStop = -1;
-                    }
-                  })
-                  .onClick(() => {
-                    Haptics.tick();
-                    this.onUpdateProgress(task.id, stop);
-                  })
-              }, (stop: number) => `exp-stop-${stop}`)
-            }
-            .width('100%')
-          }
-          .width('100%')
-          .padding({ left: 14, right: 14, top: 13, bottom: 13 })
-          .borderRadius(20)
-          .backgroundColor(Palette.surface)
-          .border({ width: 0.9, color: Palette.glassBorder })
-          .shadow(Elevation.card())
-          .opacity(this.detailTier2Opacity)
-          .translate({ y: this.detailTier2Y })
-
-          // 5. Operations & Source Metadata Card (1:1 Android)
-          Column({ space: 4 }) {
-            Row() {
-              Text('任务详情与日程')
-                .fontSize(13.5)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(Palette.textPrimary)
-              Blank()
-              Text(this.taskBigMetric(task))
-                .fontSize(12)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(Palette.textMuted)
-                .fontFeature(TABULAR_NUMS)
-            }
-            .width('100%')
-            .padding({ bottom: 6 })
-
-            if (task.source === 'chaoxing') {
-              this.buildDetailListRow(
-                $r('app.media.ic_sync'),
-                Palette.tagHomeworkBg,
-                Palette.tagHomeworkFg,
-                '在学习通官方页面打开',
-                '直达课程作业或考试详情页',
-                '前往 ›',
-                () => {
-                  this.onOpenExternal(task);
-                }
-              )
-              Divider().color(Palette.border)
-            }
-
-            if (!isTaskDone(task)) {
-              this.buildDetailListRow(
-                $r('app.media.ic_clock'),
-                Palette.tonalSurface,
-                Palette.textPrimary,
-                '截止时间延后 1 天',
-                task.dueAt.length > 0 ? `当前 ${this.timeLabel(task.dueAt)}` : '设置并推迟一天',
-                '+1天',
-                () => {
-                  this.onDeferTask(task.id);
-                }
-              )
-              Divider().color(Palette.border)
-            }
-
-            this.buildModalSpecRow('课程', this.courseDisplay(task))
-            if (task.semester.length > 0) {
-              this.buildModalSpecRow('学期', task.semester)
-            }
-            this.buildModalSpecRow('来源', task.source === 'chaoxing' ? '学习通只读同步' : '本机创建')
-            if (task.sourceStatus.length > 0) {
-              this.buildModalSpecRow('平台状态', task.sourceStatus)
-            }
-            if (task.note.length > 0) {
-              this.buildModalSpecRow('备注', task.note)
-            }
           }
           .width('100%')
           .padding({ left: 14, right: 14, top: 13, bottom: 13 })

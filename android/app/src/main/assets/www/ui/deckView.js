@@ -893,13 +893,21 @@
             </button>
           </div>
 
-          <!-- Live 6-Skin Iridescent Customizer -->
+          <!-- High-Priority Structured Metadata & Official Link (Elevated to #1 content card) -->
           <div class="group-card">
             <div class="setting-row">
-              <span class="group-title">${Icons.svg('palette', 14)} 虹彩皮肤自定义</span>
-              <button class="mini-pill" id="cd-skin-reset">${t.customSkin ? '恢复自动' : '当前自动'}</button>
+              <span class="group-title">任务详情与来源</span>
+              <button class="mini-pill" id="cd-copy-summary">${Icons.svg('copy', 12)} 复制摘要</button>
             </div>
-            <div class="skin-picker-row" id="cd-skin-picker">${swatchesHtml}</div>
+            ${t.source === 'chaoxing' ? `<button class="btn sm ink" id="cd-btn-cx" style="width:100%;margin:2px 0 4px">在学习通官方页面打开 ${Icons.svg('external', 13)}</button>` : ''}
+            <div class="setting-row"><span class="setting-desc">课程</span><span class="setting-name" style="font-size:13px">${esc(t.course || '本机任务')}</span></div>
+            <div class="setting-row"><span class="setting-desc">来源</span><span class="setting-name" style="font-size:13px">${t.source === 'chaoxing' ? '学习通只读同步' : '本机创建'}</span></div>
+            ${Number.isFinite(dueMs) ? `<div class="setting-row"><span class="setting-desc">截止时间</span><span class="setting-name" style="font-size:13px">${esc(Logic.formatFullDateTime(dueMs))}</span></div>` : ''}
+            ${Number.isFinite(startMs) ? `<div class="setting-row"><span class="setting-desc">开始时间</span><span class="setting-name" style="font-size:13px">${esc(Logic.formatFullDateTime(startMs))}</span></div>` : ''}
+            ${t.sourceStatus ? `<div class="setting-row"><span class="setting-desc">平台状态</span><span class="setting-name" style="font-size:13px">${esc(t.sourceStatus)}</span></div>` : ''}
+            ${score ? `<div class="setting-row"><span class="setting-desc">成绩</span><span class="setting-name" style="font-size:13px">${esc(score)}</span></div>` : ''}
+            ${t.semester ? `<div class="setting-row"><span class="setting-desc">学期</span><span class="setting-name" style="font-size:13px">${esc(t.semester)}</span></div>` : ''}
+            ${heroFact && heroFact !== t.note ? `<div class="setting-row"><span class="setting-desc">详细信息</span><span class="setting-name" style="font-size:13px">${esc(heroFact)}</span></div>` : ''}
           </div>
 
           <!-- Progress Control -->
@@ -946,17 +954,13 @@
             `}
           </div>
 
-          <!-- Structured Metadata & Official Link -->
+          <!-- Live 6-Skin Iridescent Customizer (Cosmetic — placed below functional details) -->
           <div class="group-card">
             <div class="setting-row">
-              <span class="group-title">任务详情与来源</span>
-              <button class="mini-pill" id="cd-copy-summary">${Icons.svg('copy', 12)} 复制摘要</button>
+              <span class="group-title">${Icons.svg('palette', 14)} 虹彩皮肤自定义</span>
+              <button class="mini-pill" id="cd-skin-reset">${t.customSkin ? '恢复自动' : '当前自动'}</button>
             </div>
-            ${t.semester ? `<div class="setting-row"><span class="setting-desc">学期</span><span class="setting-name" style="font-size:13px">${esc(t.semester)}</span></div>` : ''}
-            ${Number.isFinite(startMs) ? `<div class="setting-row"><span class="setting-desc">开始时间</span><span class="setting-name" style="font-size:13px">${esc(Logic.formatFullDateTime(startMs))}</span></div>` : ''}
-            <div class="setting-row"><span class="setting-desc">来源</span><span class="setting-name" style="font-size:13px">${t.source === 'chaoxing' ? '学习通只读同步' : '本机创建'}</span></div>
-            ${t.sourceStatus ? `<div class="setting-row"><span class="setting-desc">平台状态</span><span class="setting-name" style="font-size:13px">${esc(t.sourceStatus)}</span></div>` : ''}
-            ${t.source === 'chaoxing' ? `<button class="btn sm tonal" id="cd-btn-cx" style="margin-top:2px">在学习通官方页面打开 ${Icons.svg('external', 13)}</button>` : ''}
+            <div class="skin-picker-row" id="cd-skin-picker">${swatchesHtml}</div>
           </div>
 
           ${siblingsHtml}
