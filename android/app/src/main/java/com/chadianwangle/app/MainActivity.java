@@ -92,6 +92,24 @@ public class MainActivity extends Activity {
     private boolean cxVerifyProbing = false;
     private boolean cxVerifySawChallenge = false;
     private int cxLastHttpStatus = 0;
+
+    // Unified Single-WebView Same-Kernel Background Sync State (Option A)
+    private boolean bgFetchActive = false;
+    private String bgFetchReqId = "";
+    private String bgFetchMode = ""; // GET | POST_PREP | POST_RUN
+    private String bgFetchUrl = "";
+    private String bgFetchHeadersJson = "";
+    private String bgFetchBody = "";
+    private int bgFetchStatus = 200;
+    private Runnable bgFetchSettleRunnable = null;
+    private final Runnable bgFetchTimeoutRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (bgFetchActive) {
+                completeBgFetch(false, 0, bgFetchUrl, "", "", "学习通页面响应超时，请稍后重试。");
+            }
+        }
+    };
     private boolean currentDarkMode = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable overlayConfirmTimeoutRunnable = new Runnable() {
@@ -369,6 +387,27 @@ public class MainActivity extends Activity {
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(cxWebView, true);
+        cxWebView.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void onPostDone(final String reqId, final int status, final String finalUrl,
+                                   final String contentType, final String bodyText) {
+                mainHandler.post(() -> {
+                    if (bgFetchActive && reqId != null && reqId.equals(bgFetchReqId)) {
+                        completeBgFetch(true, status > 0 ? status : 200, finalUrl, contentType, bodyText, "");
+                    }
+                });
+            }
+
+            @android.webkit.JavascriptInterface
+            public void onPostError(final String reqId, final String errMsg) {
+                mainHandler.post(() -> {
+                    if (bgFetchActive && reqId != null && reqId.equals(bgFetchReqId)) {
+                        completeBgFetch(false, 0, bgFetchUrl, "", "",
+                                (errMsg != null && !errMsg.isEmpty()) ? errMsg : "学习通同源请求失败");
+                    }
+                });
+            }
+        }, "CxBgBridge");
 
         cxWebView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -378,6 +417,15 @@ public class MainActivity extends Activity {
             }
         });
         cxWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                if (bgFetchActive && bgFetchSettleRunnable != null) {
+                    mainHandler.removeCallbacks(bgFetchSettleRunnable);
+                    bgFetchSettleRunnable = null;
+                }
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String u = request.getUrl().toString();
@@ -390,7 +438,16 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
-                if (!cxOverlayOpen || request == null || !request.isForMainFrame()) {
+                if (request == null || !request.isForMainFrame()) {
+                    return;
+                }
+                if (bgFetchActive && !cxOverlayOpen) {
+                    String desc = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && error != null && error.getDescription() != null)
+                            ? String.valueOf(error.getDescription()) : "页面加载失败";
+                    completeBgFetch(false, 0, bgFetchUrl, "", "", "连不上学习通：" + desc);
+                    return;
+                }
+                if (!cxOverlayOpen) {
                     return;
                 }
                 String desc = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && error != null && error.getDescription() != null)
@@ -401,10 +458,17 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
                 super.onReceivedHttpError(view, request, errorResponse);
-                if (!cxOverlayOpen || request == null || !request.isForMainFrame() || errorResponse == null) {
+                if (request == null || !request.isForMainFrame() || errorResponse == null) {
                     return;
                 }
                 int code = errorResponse.getStatusCode();
+                if (bgFetchActive && !cxOverlayOpen) {
+                    bgFetchStatus = code;
+                    return;
+                }
+                if (!cxOverlayOpen) {
+                    return;
+                }
                 cxLastHttpStatus = code;
                 // CRITICAL: NEVER redirect away on HTTP 403 / 429 — Chaoxing serves the official
                 // 【9010】 captcha HTML page with HTTP 403! Only fall back on HTTP 405 (POST-only endpoint).
@@ -424,6 +488,10 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 CookieManager.getInstance().flush();
+                if (bgFetchActive && !cxOverlayOpen) {
+                    scheduleBgFetchSettle(url);
+                    return;
+                }
                 if (!cxOverlayOpen || url == null || "about:blank".equals(url)) {
                     return;
                 }
@@ -597,18 +665,12 @@ public class MainActivity extends Activity {
                 cxVerifySawChallenge = false;
                 cxLastHttpStatus = 0;
                 cxCurrentUrl = "";
-                if ("verify".equals(mode)) {
-                    // Align with HarmonyOS Index.ets:1536: clear WebView cookies after verify cookies are copied to jar
-                    try {
-                        CookieManager cm = CookieManager.getInstance();
-                        cm.removeAllCookies(null);
-                        cm.flush();
-                    } catch (Exception ignored) {
-                    }
-                }
-                if (cxWebView != null) {
-                    cxWebView.stopLoading();
-                    cxWebView.loadUrl("about:blank");
+                // CRITICAL (Option A): NEVER wipe CookieManager or unload cxWebView after verify/login!
+                // Keeping Chromium's live CookieManager (acw_tc / acw_sc__v2 / JSESSIONID / HttpOnly) and
+                // warm HTTP/2 pool ensures subsequent sync requests share the exact same verified kernel.
+                try {
+                    CookieManager.getInstance().flush();
+                } catch (Exception ignored) {
                 }
                 cxOverlay.setVisibility(View.GONE);
                 if (appWebView != null) {
@@ -814,7 +876,7 @@ public class MainActivity extends Activity {
                 setOverlayBanner("可双指缩放查看页面。完成后点右上角「关闭」返回。", false);
             } else if ("verify".equals(cxOverlayMode)) {
                 cxActionBtn.setText("验证完成");
-                setOverlayBanner("请在官方页面完成安全验证。验证通过后会自动继续同步；也可在页面正常显示后点右上角「验证完成」。", false);
+                setOverlayBanner("请在官方页面完成安全验证，通过后自动继续同步。若校园网反复触发验证，建议临时切 4G/5G 流量后点「刷新」。", false);
                 mainHandler.postDelayed(overlayWatchRunnable, 1600);
             } else {
                 cxActionBtn.setText("我已登录");
@@ -830,17 +892,20 @@ public class MainActivity extends Activity {
             cxOverlay.bringToFront();
             cxOverlay.requestLayout();
             if (cxWebView != null) {
+                if (bgFetchActive) {
+                    completeBgFetch(false, 0, bgFetchUrl, "", "", "正在打开学习通官方页面，请完成后重试。");
+                }
                 cxWebView.setVisibility(View.VISIBLE);
-                cxWebView.stopLoading();
-                cxWebView.clearHistory();
-                cxWebView.clearCache(true);
                 cxWebView.onResume();
                 cxWebView.resumeTimers();
                 cxWebView.requestFocus();
             }
 
             if ("login".equals(cxOverlayMode)) {
-                // Exact HarmonyOS openWebLogin(): clear WebView cookies, wait for async callback, then load /mlogin
+                if (cxWebView != null) {
+                    cxWebView.stopLoading();
+                    cxWebView.clearHistory();
+                }
                 cm.removeAllCookies(ignored -> {
                     cm.flush();
                     if (cxOverlayOpen && cxWebView != null) {
@@ -848,13 +913,20 @@ public class MainActivity extends Activity {
                     }
                 });
             } else {
-                // Exact HarmonyOS openSecurityVerifyPage() / openTaskInWebView():
-                // clear WebView cookies, seed clean structured cookies from ChaoxingCookieJar, then load target URL directly
-                ChaoxingCookieJar.getInstance(this).seedIntoWebView(cm, () -> {
-                    if (cxOverlayOpen && cxWebView != null) {
+                // CRITICAL (Option A): Preserve live Chromium CookieManager (WAF acw_tc / acw_sc__v2 / HttpOnly)!
+                // Only load cxInitialUrl directly in the same verified WebView session.
+                if (cxOverlayOpen && cxWebView != null) {
+                    String live = cxWebView.getUrl();
+                    boolean alreadyOnTarget = "verify".equals(cxOverlayMode)
+                            && live != null && !live.isEmpty() && !"about:blank".equals(live)
+                            && (live.equals(cxInitialUrl) || live.contains("antispider"));
+                    if (!alreadyOnTarget) {
+                        cxWebView.stopLoading();
                         cxWebView.loadUrl(cxInitialUrl);
+                    } else {
+                        mainHandler.postDelayed(this::probeChaoxingVerifyPage, 250);
                     }
-                });
+                }
             }
         });
     }
@@ -871,18 +943,10 @@ public class MainActivity extends Activity {
             cxVerifySawChallenge = false;
             cxLastHttpStatus = 0;
             cxCurrentUrl = "";
-            // Align with HarmonyOS closeWebLogin(): clear WebView cookies on cancel so no stale session remains in WebView
-            if (!adoptSession) {
-                try {
-                    CookieManager cm = CookieManager.getInstance();
-                    cm.removeAllCookies(null);
-                    cm.flush();
-                } catch (Exception ignored) {
-                }
-            }
-            if (cxWebView != null) {
-                cxWebView.stopLoading();
-                cxWebView.loadUrl("about:blank");
+            // Preserve CookieManager cookies on close so same-kernel sync keeps WAF/auth state!
+            try {
+                CookieManager.getInstance().flush();
+            } catch (Exception ignored) {
             }
             cxOverlay.setVisibility(View.GONE);
             if (appWebView != null) {
@@ -891,6 +955,161 @@ public class MainActivity extends Activity {
             evalJs("window.__onChaoxingOverlayClosed && window.__onChaoxingOverlayClosed(false, "
                     + JSONObject.quote(mode) + ");");
         });
+    }
+
+    // ==================== Unified Single-WebView Same-Kernel Sync Transport ====================
+    public void runWebViewFetch(final String reqId, final String urlStr, final String method,
+                                final String headersJson, final String body, final Runnable fallback) {
+        runOnUiThread(() -> {
+            if (cxOverlayOpen || cxWebView == null || bgFetchActive) {
+                if (fallback != null) fallback.run();
+                return;
+            }
+            String normalized = (urlStr != null && urlStr.startsWith("http://"))
+                    ? "https://" + urlStr.substring(7)
+                    : (urlStr != null ? urlStr : "");
+            if (normalized.isEmpty()) {
+                if (fallback != null) fallback.run();
+                return;
+            }
+            String m = (method != null && !method.isEmpty()) ? method.toUpperCase() : "GET";
+            bgFetchActive = true;
+            bgFetchReqId = reqId != null ? reqId : "";
+            bgFetchUrl = normalized;
+            bgFetchHeadersJson = headersJson != null ? headersJson : "{}";
+            bgFetchBody = body != null ? body : "";
+            bgFetchStatus = 200;
+            mainHandler.removeCallbacks(bgFetchTimeoutRunnable);
+            mainHandler.postDelayed(bgFetchTimeoutRunnable, 15000);
+
+            String referer = "";
+            try {
+                JSONObject hObj = new JSONObject(bgFetchHeadersJson);
+                referer = hObj.optString("Referer", "");
+            } catch (Exception ignored) {
+            }
+
+            if ("POST".equals(m)) {
+                String cur = cxWebView.getUrl();
+                String targetHost = Uri.parse(normalized).getHost();
+                String curHost = (cur != null && cur.startsWith("https://")) ? Uri.parse(cur).getHost() : "";
+                if (targetHost != null && targetHost.equalsIgnoreCase(curHost)) {
+                    bgFetchMode = "POST_RUN";
+                    executeBgSameOriginPost();
+                } else {
+                    bgFetchMode = "POST_PREP";
+                    String prepUrl = (referer != null && referer.startsWith("https://")
+                            && targetHost != null && targetHost.equalsIgnoreCase(Uri.parse(referer).getHost()))
+                            ? referer
+                            : ("https://" + targetHost + "/");
+                    cxWebView.loadUrl(prepUrl);
+                }
+            } else {
+                bgFetchMode = "GET";
+                java.util.HashMap<String, String> extra = new java.util.HashMap<>();
+                if (referer != null && !referer.isEmpty()) {
+                    extra.put("Referer", referer);
+                }
+                cxWebView.loadUrl(normalized, extra);
+            }
+        });
+    }
+
+    private void scheduleBgFetchSettle(final String finishedUrl) {
+        if (bgFetchSettleRunnable != null) {
+            mainHandler.removeCallbacks(bgFetchSettleRunnable);
+        }
+        bgFetchSettleRunnable = () -> {
+            bgFetchSettleRunnable = null;
+            if (!bgFetchActive || cxOverlayOpen || cxWebView == null) return;
+            if ("POST_PREP".equals(bgFetchMode)) {
+                bgFetchMode = "POST_RUN";
+                executeBgSameOriginPost();
+                return;
+            }
+            if (!"GET".equals(bgFetchMode)) return;
+            final String activeReqId = bgFetchReqId;
+            final String js = "(function(){try{"
+                    + "var ct=String(document.contentType||'');"
+                    + "var b=(ct.indexOf('json')>=0||(document.body&&document.body.children.length===1&&document.body.children[0].tagName==='PRE'))"
+                    + "?(document.body?document.body.innerText:''):(document.documentElement?document.documentElement.outerHTML:'');"
+                    + "return JSON.stringify({url:String(location.href||''),ct:ct,body:b});"
+                    + "}catch(e){return '';}})()";
+            cxWebView.evaluateJavascript(js, value -> {
+                if (!bgFetchActive || !activeReqId.equals(bgFetchReqId)) return;
+                String finalUrl = finishedUrl != null ? finishedUrl : bgFetchUrl;
+                String ct = "";
+                String bodyText = "";
+                try {
+                    if (value != null && !value.equals("null") && value.length() >= 2) {
+                        String decoded = new JSONObject("{\"v\":" + value + "}").optString("v", "");
+                        if (!decoded.isEmpty()) {
+                            JSONObject obj = new JSONObject(decoded);
+                            String u = obj.optString("url", "");
+                            if (!u.isEmpty()) finalUrl = u;
+                            ct = obj.optString("ct", "");
+                            bodyText = obj.optString("body", "");
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                completeBgFetch(true, bgFetchStatus, finalUrl, ct, bodyText, "");
+            });
+        };
+        // 220ms settle window lets Alibaba WAF JS challenge (acw_sc__v2) auto-reload if triggered
+        mainHandler.postDelayed(bgFetchSettleRunnable, 220);
+    }
+
+    private void executeBgSameOriginPost() {
+        if (!bgFetchActive || cxWebView == null) return;
+        final String js = "(function(){var reqId=" + JSONObject.quote(bgFetchReqId) + ";"
+                + "var url=" + JSONObject.quote(bgFetchUrl) + ";"
+                + "var body=" + JSONObject.quote(bgFetchBody) + ";"
+                + "fetch(url,{method:'POST',credentials:'include',headers:{"
+                + "'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8',"
+                + "'X-Requested-With':'XMLHttpRequest'"
+                + "},body:body}).then(function(r){"
+                + "var st=r.status,fu=r.url||url,ct=r.headers.get('content-type')||'';"
+                + "return r.text().then(function(t){window.CxBgBridge&&window.CxBgBridge.onPostDone(reqId,st,fu,ct,t);});"
+                + "}).catch(function(e){window.CxBgBridge&&window.CxBgBridge.onPostError(reqId,String(e&&e.message||e));});"
+                + "})()";
+        cxWebView.evaluateJavascript(js, null);
+    }
+
+    private void completeBgFetch(boolean ok, int status, String finalUrl, String contentType,
+                                 String bodyText, String errorMsg) {
+        final String reqId = bgFetchReqId;
+        bgFetchActive = false;
+        bgFetchReqId = "";
+        bgFetchMode = "";
+        mainHandler.removeCallbacks(bgFetchTimeoutRunnable);
+        if (bgFetchSettleRunnable != null) {
+            mainHandler.removeCallbacks(bgFetchSettleRunnable);
+            bgFetchSettleRunnable = null;
+        }
+        try {
+            CookieManager.getInstance().flush();
+            if (ok) {
+                ChaoxingCookieJar.getInstance(this).collectFromWebViewAndMerge(
+                        CookieManager.getInstance(), finalUrl, bgFetchUrl);
+            }
+        } catch (Exception ignored) {
+        }
+        if (reqId == null || reqId.isEmpty()) return;
+        try {
+            JSONObject out = new JSONObject();
+            out.put("ok", ok);
+            out.put("status", status);
+            out.put("finalUrl", finalUrl != null ? finalUrl : "");
+            out.put("contentType", contentType != null ? contentType : "");
+            out.put("bodyText", bodyText != null ? bodyText : "");
+            if (!ok) {
+                out.put("error", (errorMsg != null && !errorMsg.isEmpty()) ? errorMsg : "请求失败");
+            }
+            evalJs("window.__onNativeFetchResult && window.__onNativeFetchResult("
+                    + JSONObject.quote(reqId) + "," + JSONObject.quote(out.toString()) + ");");
+        } catch (Exception ignored) {
+        }
     }
 
     public void applySystemBarAppearance(boolean isDark) {

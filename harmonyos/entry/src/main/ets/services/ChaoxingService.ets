@@ -58,20 +58,21 @@ const NOTICE_LIST_URL: string = 'https://notice.chaoxing.com/pc/notice/getNotice
 const NOTICE_REF_URL: string = 'https://notice.chaoxing.com/pc/notice/index';
 const CHAPTER_URL: string = 'https://mooc2-ans.chaoxing.com/mooc2-ans/mycourse/studentcourse';
 const DISCUSS_INFO_URL: string = 'https://mobilelearn.chaoxing.com/v2/apis/discuss/getTopicDiscussInfo';
-// 单出口全局请求最小间隔（毫秒）：防止一门课的多个子请求在同一秒内连发触发 HTTP 202 / 9010 风控。
-const CX_REQ_GAP_MS: number = 450;
-// 课间基础间隔与随机抖动（毫秒）：对齐航院通 1.8s + 0~0.6s，避免请求节奏过于机械。
-const CX_COURSE_GAP_MS: number = 1800;
-const CX_COURSE_JITTER_MS: number = 600;
+// 单出口全局请求最小间隔 + 随机人类节拍抖动（毫秒）：大幅降低 9010 / HTTP 202 风控触发率。
+const CX_REQ_GAP_MS: number = 1250;
+const CX_REQ_JITTER_MS: number = 650;
+// 课间基础间隔与随机抖动（毫秒）：严格串行慢节奏巡检。
+const CX_COURSE_GAP_MS: number = 2200;
+const CX_COURSE_JITTER_MS: number = 900;
 // 触发 HTTP 202 排队限流后的冷静期（15 分钟）：期间不发请求，避免越试越封。
 const CX_BUSY_COOLDOWN_MS: number = 15 * 60 * 1000;
 // 在线探针（notice.chaoxing.com）结果缓存时间（20 秒）。
 const CX_REACH_CACHE_MS: number = 20 * 1000;
 // 连续多少门课返回登录页后，触发在线探针二次核验会话是否真的失效。
 const CX_AUTH_STREAK_LIMIT: number = 3;
-const CX_NOTICE_PAGE_LIMIT: number = 20;
-// 单门课程最多补读多少条作业详情（只为拿到截止时间）；上限用于控制单轮请求量，避免触发平台频率限制。
-const MAX_DETAIL_LOOKUPS_PER_COURSE: number = 6;
+const CX_NOTICE_PAGE_LIMIT: number = 8;
+// 单门课程最多补读多少条作业详情（智能同步默认 0，深度同步最多 2 条，避免扫课风暴触发 9010）。
+const MAX_DETAIL_LOOKUPS_PER_COURSE: number = 2;
 
 export interface ChaoxingCookieRecord {
   name: string;
@@ -111,6 +112,21 @@ interface CourseMeta {
   openc: string;
   referer: string;
 }
+
+export interface WebTransportResponse {
+  ok: boolean;
+  statusCode: number;
+  finalUrl: string;
+  bodyText: string;
+  error?: string;
+}
+
+export type WebTransportHandler = (
+  url: string,
+  method: string,
+  body: string,
+  referer: string
+) => Promise<WebTransportResponse | undefined>;
 
 export interface ChaoxingSessionSnapshot {
   cookies: ChaoxingCookieRecord[];
@@ -173,6 +189,12 @@ export class ChaoxingService {
   private busyUntil: number = 0;
   private reachCachedAt: number = 0;
   private reachCachedVal: boolean | undefined = undefined;
+  private webTransport: WebTransportHandler | undefined = undefined;
+
+  /** 注册同内核 ArkWeb 传输器：登录后所有同步请求复用与 9010 安全验证完全一致的浏览器内核与 Cookie 罐。 */
+  setWebTransport(handler: WebTransportHandler | undefined): void {
+    this.webTransport = handler;
+  }
 
   isConnected(): boolean {
     return this.connected;
@@ -619,11 +641,63 @@ export class ChaoxingService {
       if (!this.isTrustedHost(host)) {
         throw new Error('安全限制：拒绝访问非学习通域名。');
       }
+      const targetGap: number = CX_REQ_GAP_MS + Math.floor(Math.random() * CX_REQ_JITTER_MS);
       const elapsed: number = Date.now() - this.lastRequestAt;
-      if (this.lastRequestAt > 0 && elapsed < CX_REQ_GAP_MS) {
-        await ChaoxingService.sleep(CX_REQ_GAP_MS - elapsed);
+      if (this.lastRequestAt > 0 && elapsed < targetGap) {
+        await ChaoxingService.sleep(targetGap - elapsed);
       }
       this.lastRequestAt = Date.now();
+
+      // Option A: Route post-login non-passport sync requests through the same ArkWeb kernel as 9010 verification
+      const isPassportHost: boolean = host.startsWith('passport');
+      if (hop === 0 && !binary && this.connected && !isPassportHost && this.webTransport !== undefined) {
+        const methodStr: string = currentMethod === http.RequestMethod.POST ? 'POST' : 'GET';
+        const webRes: WebTransportResponse | undefined = await this.webTransport(
+          currentUrl, methodStr, currentBody, currentReferer
+        );
+        if (webRes !== undefined && webRes.ok) {
+          const finalUrl: string = webRes.finalUrl.length > 0 ? webRes.finalUrl : currentUrl;
+          const bodyText: string = webRes.bodyText;
+          const statusCode: number = webRes.statusCode > 0 ? webRes.statusCode : 200;
+          if (statusCode === 202) {
+            this.busyUntil = Date.now() + CX_BUSY_COOLDOWN_MS;
+            this.lastBlockedUrl = finalUrl;
+            throw new Error('学习通返回 HTTP 202 排队限流，已自动进入 15 分钟冷静期。');
+          }
+          if (statusCode === 401) {
+            throw new Error('学习通登录态已失效（HTTP 401），请重新连接。');
+          }
+          if (statusCode === 403 || statusCode === 429 || this.looksLikeSecurityBlock(bodyText)) {
+            this.lastBlockedUrl = finalUrl;
+            throw new Error('学习通要求安全验证（9010），已停止后续同步；请点顶部状态栏完成官方验证。');
+          }
+          const dummyResp: http.HttpResponse = {
+            result: bodyText,
+            responseCode: statusCode,
+            header: {},
+            cookies: '',
+            resultType: http.HttpDataType.STRING,
+            performanceTiming: {
+              dnsTiming: 0,
+              tcpTiming: 0,
+              tlsTiming: 0,
+              firstSendTiming: 0,
+              firstReceiveTiming: 0,
+              totalFinishTiming: 0,
+              redirectTiming: 0,
+              responseHeaderTiming: 0,
+              responseBodyTiming: 0,
+              totalTiming: 0
+            }
+          };
+          return {
+            response: dummyResp,
+            finalUrl: finalUrl,
+            bodyText: bodyText,
+            statusCode: statusCode
+          };
+        }
+      }
 
       const headers: Record<string, string> = {
         'User-Agent': USER_AGENT,
@@ -2017,7 +2091,7 @@ export class ChaoxingService {
   }
 
   /** 课程作业列表：使用与课程页同一次加载的 stuenc + workEnc + Referer，兼容 aria-label 与 DOM 双解析。 */
-  private async fetchHomework(course: CourseRecord, meta: CourseMeta): Promise<TaskItem[]> {
+  private async fetchHomework(course: CourseRecord, meta: CourseMeta, maxDetailLookups: number = 0): Promise<TaskItem[]> {
     if (meta.workEnc.length === 0 || meta.stuenc.length === 0) {
       throw new Error(`课程「${course.name}」没给作业入口（stuenc/workEnc 缺失），本门作业未读到。`);
     }
@@ -2435,7 +2509,7 @@ export class ChaoxingService {
       if (!fromMail && task.sourceStatus.length > 0 && task.sourceStatus !== '待核对') {
         continue;
       }
-      if (lookups >= 18) {
+      if (lookups >= 4) {
         break;
       }
       lookups += 1;
@@ -2775,15 +2849,38 @@ export class ChaoxingService {
         throw new Error('学习通账号已登录，但当前账号没有读取到课程。');
       }
 
-      try {
-        notices = await this.fetchNotices();
-      } catch (error) {
-        if (error instanceof Error && this.isSecurityBlockError(error)) {
-          blocked = true;
-          blockedMessage = error.message;
-        } else {
-          const message: string = error instanceof Error ? error.message : '收件箱读取失败';
-          errors.push(`收件箱：${message.substring(0, 90)}`);
+      // Option B: Aggregate-first order (account exams + inbox notices BEFORE per-course scanning)
+      if (!blocked && !authExpired && (maxDurationMs <= 0 || Date.now() - syncStartedAt < maxDurationMs)) {
+        try {
+          const exams: TaskItem[] = await this.fetchExams();
+          for (const exam of exams) {
+            const normTitle: string = exam.title.trim().toLowerCase();
+            if (seenExamTitles.indexOf(normTitle) < 0) {
+              appendTask(exam);
+            }
+          }
+        } catch (error) {
+          const message: string = error instanceof Error ? error.message : '考试列表读取失败';
+          if (error instanceof Error && this.isSecurityBlockError(error)) {
+            blocked = true;
+            blockedMessage = message;
+          } else {
+            errors.push(`考试列表：${message.substring(0, 90)}`);
+          }
+        }
+      }
+
+      if (!blocked && !authExpired) {
+        try {
+          notices = await this.fetchNotices();
+        } catch (error) {
+          if (error instanceof Error && this.isSecurityBlockError(error)) {
+            blocked = true;
+            blockedMessage = error.message;
+          } else {
+            const message: string = error instanceof Error ? error.message : '收件箱读取失败';
+            errors.push(`收件箱：${message.substring(0, 90)}`);
+          }
         }
       }
 
@@ -2892,7 +2989,7 @@ export class ChaoxingService {
         let examCount: number = 0;
         let activityCount: number = 0;
         try {
-          const homework: TaskItem[] = await this.fetchHomework(course, meta);
+          const homework: TaskItem[] = await this.fetchHomework(course, meta, forceDeep ? MAX_DETAIL_LOOKUPS_PER_COURSE : 0);
           homeworkCount = homework.length;
           for (const task of homework) {
             appendTask(task);
@@ -2984,34 +3081,11 @@ export class ChaoxingService {
         }
       }
 
-      if (!blocked && !authExpired && !durationLimited && (maxDurationMs <= 0 || Date.now() - syncStartedAt < maxDurationMs)) {
-        try {
-          const exams: TaskItem[] = await this.fetchExams();
-          for (const exam of exams) {
-            const normTitle: string = exam.title.trim().toLowerCase();
-            if (seenExamTitles.indexOf(normTitle) < 0) {
-              appendTask(exam);
-            }
-          }
-        } catch (error) {
-          const message: string = error instanceof Error ? error.message : '考试列表读取失败';
-          if (error instanceof Error && this.isSecurityBlockError(error)) {
-            blocked = true;
-            blockedMessage = message;
-          } else {
-            errors.push(`考试列表：${message.substring(0, 90)}`);
-          }
-        }
-      } else if (!blocked && !authExpired && !durationLimited) {
-        durationLimited = true;
-        errors.push('后台执行时间预算已用完，考试列表将在后续同步继续读取。');
-      }
-
       const harvested: TaskItem[] = this.harvestNoticeTasks(notices, allTasks);
       for (const item of harvested) {
         appendTask(item);
       }
-      if (!blocked && !authExpired) {
+      if (!blocked && !authExpired && forceDeep) {
         const enrichDeadline: number = maxDurationMs > 0 ? syncStartedAt + maxDurationMs : 0;
         try {
           await this.enrichLinkedTasks(allTasks, enrichDeadline);

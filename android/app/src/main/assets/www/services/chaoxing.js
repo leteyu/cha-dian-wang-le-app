@@ -22,15 +22,18 @@
   const CHAPTER_URL = 'https://mooc2-ans.chaoxing.com/mooc2-ans/mycourse/studentcourse';
   const DISCUSS_INFO_URL = 'https://mobilelearn.chaoxing.com/v2/apis/discuss/getTopicDiscussInfo';
 
-  const CX_REQ_GAP_MS = 450;
-  const CX_COURSE_GAP_MS = 1800;
-  const CX_COURSE_JITTER_MS = 600;
+  const CX_REQ_GAP_MS = 1250;
+  const CX_REQ_JITTER_MS = 650;
+  const CX_COURSE_GAP_MS = 2200;
+  const CX_COURSE_JITTER_MS = 900;
   const CX_BUSY_COOLDOWN_MS = 15 * 60 * 1000;
   const CX_REACH_CACHE_MS = 20 * 1000;
   const CX_AUTH_STREAK_LIMIT = 3;
-  const CX_NOTICE_PAGE_LIMIT = 20;
-  const MAX_DETAIL_LOOKUPS_PER_COURSE = 6;
-  const CX_DISCUSS_LOOKUP_LIMIT = 8;
+  const CX_NOTICE_PAGE_LIMIT_SMART = 3;
+  const CX_NOTICE_PAGE_LIMIT_DEEP = 8;
+  const MAX_DETAIL_LOOKUPS_SMART = 0;
+  const MAX_DETAIL_LOOKUPS_DEEP = 2;
+  const CX_DISCUSS_LOOKUP_LIMIT = 4;
 
   const CX_REST_STREAK = 3;
   const CX_REST_SPAN_SEC = 7 * 86400;
@@ -63,13 +66,23 @@
     }
   };
 
-  function rawNativeFetch(url, method, headers, body, binary) {
+  function rawNativeFetch(url, method, headers, body, binary, preferWebView) {
     if (!Bridge || !Bridge.nativeFetchAsync) {
       return Promise.resolve({ ok: false, status: 0, error: '当前环境不支持原生直连，请在 Android 设备运行' });
     }
     const id = 'cx_' + (reqSeq++);
     return new Promise((resolve) => {
       pendingFetches.set(id, resolve);
+      if (preferWebView && !binary && Bridge.webViewFetchAsync) {
+        Bridge.webViewFetchAsync(
+          id,
+          url,
+          method || 'GET',
+          JSON.stringify(headers || {}),
+          body || ''
+        );
+        return;
+      }
       Bridge.nativeFetchAsync(
         id,
         url,
@@ -603,9 +616,10 @@
     }
 
     async requestWithMeta(url, method, body, referer, accept, binary, ajaxHeader) {
+      const targetGap = CX_REQ_GAP_MS + Math.floor(Math.random() * CX_REQ_JITTER_MS);
       const elapsed = Date.now() - this.lastRequestAt;
-      if (this.lastRequestAt > 0 && elapsed < CX_REQ_GAP_MS) {
-        await sleep(CX_REQ_GAP_MS - elapsed);
+      if (this.lastRequestAt > 0 && elapsed < targetGap) {
+        await sleep(targetGap - elapsed);
       }
       this.lastRequestAt = Date.now();
 
@@ -614,7 +628,13 @@
       if (ajaxHeader || method === 'POST') headers['X-Requested-With'] = 'XMLHttpRequest';
       if (method === 'POST') headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
 
-      const res = await rawNativeFetch(url, method || 'GET', headers, body || '', !!binary);
+      // Option A: Route all post-login sync requests through the exact same Chromium cxWebView kernel
+      // as 9010 verification (shared TLS JA3/JA4, HTTP/2, Sec-Fetch-*, CookieManager & acw_tc).
+      const host = hostOf(url);
+      const isPassport = host.startsWith('passport');
+      const useSameKernelWebView = !binary && this.connected && !isPassport;
+
+      const res = await rawNativeFetch(url, method || 'GET', headers, body || '', !!binary, useSameKernelWebView);
       if (!res || !res.ok) {
         throw new Error((res && res.error) ? res.error : '连不上学习通：网络未连通或校园网尚未认证。');
       }
@@ -1398,7 +1418,8 @@
       return { page, stuenc, workEnc, openc, referer: out.finalUrl || url };
     }
 
-    async fetchHomework(course, meta) {
+    async fetchHomework(course, meta, detailLimit) {
+      const maxDetails = typeof detailLimit === 'number' ? detailLimit : MAX_DETAIL_LOOKUPS_SMART;
       if (!meta.workEnc || !meta.stuenc) {
         throw new Error(`课程「${course.name}」缺少 stuenc/workEnc`);
       }
@@ -1449,7 +1470,7 @@
         const timeM = li.match(/<(?:div|p|span)\s+class=["'][^"']*time[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|p|span)>/i);
         let dueAt = this.parseChaoxingDue(timeM ? stripHtml(timeM[1]) : stripHtml(li));
 
-        if (detailUrl && detailLookups < MAX_DETAIL_LOOKUPS_PER_COURSE && (!dueAt || !resolvedStatus)) {
+        if (detailUrl && detailLookups < maxDetails && (!dueAt || !resolvedStatus)) {
           detailLookups++;
           try {
             const dHtml = await this.getText(detailUrl, url);
@@ -1785,10 +1806,11 @@
       return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : 0;
     }
 
-    async fetchNotices() {
+    async fetchNotices(maxPages) {
+      const pageLimit = typeof maxPages === 'number' ? maxPages : CX_NOTICE_PAGE_LIMIT_SMART;
       const collected = [], seen = new Set();
       let lastValue = '';
-      for (let page = 0; page < 2; page++) {
+      for (let page = 0; page < pageLimit; page++) {
         const form = 'type=0&notice_type=0&lastValue=' + encodeURIComponent(lastValue) +
           '&sort=0&folderUUID=&kw=&startTime=&endTime=&gKw=&gName=&year=&tag=&fidsCode=&filterSenderPuids=&filterTags=';
         const out = await this.requestWithMeta(NOTICE_LIST_URL, 'POST', form, NOTICE_REF_URL, 'application/json, text/plain, */*', false, true);
@@ -1821,7 +1843,7 @@
             url: this.noticeUrlOf(it),
             unread: String(it.isread === undefined ? '1' : it.isread) === '0'
           });
-          if (collected.length >= CX_NOTICE_PAGE_LIMIT) return collected;
+          if (collected.length >= pageLimit * 20) return collected;
         }
         lastValue = String(noticesObj.lastGetId || payload.lastGetId || '');
         if (noticesObj.lastPage === true || payload.lastPage === true || !lastValue || list.length === 0) break;
@@ -1881,14 +1903,16 @@
       return harvested;
     }
 
-    async enrichLinkedTasks(tasks) {
+    async enrichLinkedTasks(tasks, maxLookups) {
+      const cap = typeof maxLookups === 'number' ? maxLookups : 0;
+      if (cap <= 0) return;
       let lookups = 0;
       for (const t of tasks) {
         const url = t.webUrl || t.sourceUrl;
         if (!url || !['homework', 'exam', 'quiz'].includes(t.sourceKind)) continue;
         const fromMail = !t.courseKey || t.sourceStatus === '待核对' || t.note.includes('课程名称') || t.note.includes('试卷名称');
         if (!fromMail && (t.done || (t.sourceStatus && t.sourceStatus !== '待核对'))) continue;
-        if (lookups >= 18) break;
+        if (lookups >= cap) break;
         lookups++;
         try {
           const html = await this.getText(url, 'https://notice.chaoxing.com/');
@@ -1969,12 +1993,25 @@
           throw err;
         }
 
-        notify('正在读取收件箱通知…');
+        // Option B: Aggregate-first order (account exams + limited inbox notices BEFORE per-course scan)
+        notify('正在汇总考试列表…');
         try {
-          notices = await this.fetchNotices();
+          const accExams = await this.fetchAccountExams();
+          for (const ex of accExams) {
+            if (!seenExamTitles.has(ex.title.trim().toLowerCase())) appendTask(ex);
+          }
         } catch (err) {
           if (this.isSecurityBlockError(err)) { blocked = true; blockedMsg = err.message; }
-          else errors.push('收件箱：' + (err.message || '读取失败'));
+        }
+
+        if (!blocked && !authExpired) {
+          notify('正在读取收件箱通知…');
+          try {
+            notices = await this.fetchNotices(forceDeep ? CX_NOTICE_PAGE_LIMIT_DEEP : CX_NOTICE_PAGE_LIMIT_SMART);
+          } catch (err) {
+            if (this.isSecurityBlockError(err)) { blocked = true; blockedMsg = err.message; }
+            else errors.push('收件箱：' + (err.message || '读取失败'));
+          }
         }
 
         for (let i = 0; i < courses.length; i++) {
@@ -2051,7 +2088,7 @@
           };
 
           try {
-            const hws = await this.fetchHomework(course, meta);
+            const hws = await this.fetchHomework(course, meta, forceDeep ? MAX_DETAIL_LOOKUPS_DEEP : MAX_DETAIL_LOOKUPS_SMART);
             hwCnt = hws.length;
             hws.forEach((x) => { appendTask(x); pushTime(x); });
           } catch (err) {
@@ -2100,25 +2137,13 @@
           }
         }
 
-        if (!blocked && !authExpired) {
-          notify('正在汇总考试列表…');
-          try {
-            const accExams = await this.fetchAccountExams();
-            for (const ex of accExams) {
-              if (!seenExamTitles.has(ex.title.trim().toLowerCase())) appendTask(ex);
-            }
-          } catch (err) {
-            if (this.isSecurityBlockError(err)) { blocked = true; blockedMsg = err.message; }
-          }
-        }
-
         const harvested = this.harvestNoticeTasks(notices, allTasks);
         harvested.forEach(appendTask);
 
-        if (!blocked && !authExpired) {
+        if (!blocked && !authExpired && forceDeep) {
           notify('正在核对任务状态与成绩…');
           try {
-            await this.enrichLinkedTasks(allTasks);
+            await this.enrichLinkedTasks(allTasks, 4);
           } catch (err) {
             if (this.isSecurityBlockError(err)) { blocked = true; blockedMsg = err.message; }
           }

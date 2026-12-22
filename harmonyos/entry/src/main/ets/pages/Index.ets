@@ -28,7 +28,7 @@ import { AutoSyncScheduler } from '../services/AutoSyncScheduler';
 import { SessionVault } from '../services/SessionVault';
 import { CalendarService, calendarTaskKey } from '../services/CalendarService';
 import { BackupService } from '../services/BackupService';
-import { BrowserCookieEntry, ChaoxingCookieRecord, ChaoxingService, ChaoxingPollResult, ChaoxingSyncResult, chaoxingUserAgent } from '../services/ChaoxingService';
+import { BrowserCookieEntry, ChaoxingCookieRecord, ChaoxingService, ChaoxingPollResult, ChaoxingSyncResult, WebTransportResponse, chaoxingUserAgent } from '../services/ChaoxingService';
 import { TaskEditor } from '../components/TaskEditor';
 import { WalletCarouselView } from '../components/WalletCarouselView';
 import { WalletListView } from '../components/WalletListView';
@@ -147,6 +147,17 @@ struct Index {
   private webLoginCookiePoll: number = -1;
   private webLoginAdopting: boolean = false;
   private webVerifyProbing: boolean = false;
+  // Option A: Persistent same-kernel ArkWeb background transport (shares WebCookieManager, TLS & HTTP/2 with verify WebView)
+  private bgWebController: webview.WebviewController = new webview.WebviewController();
+  private bgWebReady: boolean = false;
+  private bgWebCurrentUrl: string = '';
+  private bgWebStatus: number = 200;
+  private bgWebMode: string = ''; // '' | 'GET' | 'POST_PREP'
+  private bgWebPostUrl: string = '';
+  private bgWebPostBody: string = '';
+  private bgWebTimer: number = -1;
+  private bgWebSettleTimer: number = -1;
+  private bgWebResolver: ((res: WebTransportResponse | undefined) => void) | undefined = undefined;
   @State private calendarBusy: boolean = false;
   @State private syncIntervalInput: string = '60';
   @State private deadlineCustomInput: string = '60';
@@ -1405,17 +1416,17 @@ struct Index {
     this.webLoginBlockedUrl = target;
     try {
       webview.WebCookieManager.putAcceptCookieEnabled(true);
-      webview.WebCookieManager.clearAllCookiesSync();
     } catch (error) {
-      hilog.warn(0x0000, 'ChadianLocal', 'reset webview cookies failed: %{public}s', JSON.stringify(error));
+      hilog.warn(0x0000, 'ChadianLocal', 'enable webview cookies failed: %{public}s', JSON.stringify(error));
     }
+    // Option A: NEVER wipe ArkWeb cookies before verify — preserve live WAF acw_tc / acw_sc__v2 / HttpOnly cookies!
     this.seedWebViewCookies();
     this.webLoginVerifyMode = true;
     this.webLoginTaskMode = false;
     this.webLoginTitle = '学习通安全验证';
     this.webLoginProgress = 0;
     this.webLoginBusy = false;
-    this.webLoginMessage = '请在官方页面完成安全验证。验证通过后会自动继续同步；也可在页面正常显示后点右上角“验证完成”。';
+    this.webLoginMessage = '请在官方页面完成安全验证，通过后自动继续同步。若校园网反复触发验证，建议临时切 4G/5G 流量后刷新。';
     this.webLoginUrl = target;
     this.showWebLoginPanel = true;
   }
@@ -1572,11 +1583,7 @@ struct Index {
       this.stopWebLoginWatch();
       this.showWebLoginPanel = false;
       this.webLoginVerifyMode = false;
-      try {
-        webview.WebCookieManager.clearAllCookiesSync();
-      } catch (error) {
-        // 清理失败不影响已复制的内存会话。
-      }
+      // Option A: Preserve ArkWeb CookieManager (WAF acw_tc / acw_sc__v2 / HttpOnly) so same-kernel sync succeeds!
       // 不直接断言“已通过”：以随后的重新同步结果为准（若平台仍限流，会在同步状态里明确显示）。
       this.chaoxingMessage = '安全验证已完成，稍候自动继续同步任务…';
       this.chaoxingStatus = '已连接';
@@ -1618,12 +1625,6 @@ struct Index {
     this.webLoginVerifyMode = false;
     this.webLoginTaskMode = false;
     this.webVerifyProbing = false;
-    try {
-      // 关闭即清空 WebView 的 Cookie，避免会话残留在系统 WebView 存储中。
-      webview.WebCookieManager.clearAllCookiesSync();
-    } catch (error) {
-      hilog.warn(0x0000, 'ChadianLocal', 'clear webview cookies failed: %{public}s', JSON.stringify(error));
-    }
   }
 
   private stopWebLoginWatch(): void {
@@ -1801,6 +1802,165 @@ struct Index {
     }
   }
 
+  private hostOfUrl(url: string): string {
+    const m: RegExpMatchArray | null = url.match(/^https?:\/\/([^/:?#]+)/i);
+    return m !== null && m[1] !== undefined ? m[1].toLowerCase() : '';
+  }
+
+  private finishBgWebFetch(res: WebTransportResponse | undefined): void {
+    const resolver = this.bgWebResolver;
+    this.bgWebResolver = undefined;
+    this.bgWebMode = '';
+    if (this.bgWebTimer >= 0) {
+      clearTimeout(this.bgWebTimer);
+      this.bgWebTimer = -1;
+    }
+    if (this.bgWebSettleTimer >= 0) {
+      clearTimeout(this.bgWebSettleTimer);
+      this.bgWebSettleTimer = -1;
+    }
+    if (resolver !== undefined) {
+      resolver(res);
+    }
+  }
+
+  private async runArkWebSameOriginPost(): Promise<void> {
+    if (this.bgWebResolver === undefined) {
+      return;
+    }
+    const targetUrl: string = this.bgWebPostUrl;
+    const body: string = this.bgWebPostBody;
+    const kickoffJs: string = `(function(){window.__cdwlPost=null;fetch(${JSON.stringify(targetUrl)},{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:${JSON.stringify(body)}}).then(function(r){var s=r.status,u=r.url||${JSON.stringify(targetUrl)};return r.text().then(function(t){window.__cdwlPost=JSON.stringify({ok:true,status:s,url:u,body:t});});}).catch(function(e){window.__cdwlPost=JSON.stringify({ok:false,status:0,url:${JSON.stringify(targetUrl)},body:'',err:String(e)});});return '1';})()`;
+    try {
+      await this.bgWebController.runJavaScript(kickoffJs);
+    } catch (_err) {
+      this.finishBgWebFetch(undefined);
+      return;
+    }
+    for (let i = 0; i < 120; i += 1) {
+      if (this.bgWebResolver === undefined) {
+        return;
+      }
+      await new Promise<void>((r) => setTimeout(r, 70));
+      try {
+        const raw: string = await this.bgWebController.runJavaScript('(function(){var v=window.__cdwlPost;if(v){window.__cdwlPost=null;return v;}return "";})()');
+        if (typeof raw === 'string' && raw.length > 4 && raw !== '""') {
+          let decoded: string = raw;
+          if (decoded.startsWith('"')) {
+            decoded = JSON.parse(decoded) as string;
+          }
+          const parsed: Record<string, Object> = JSON.parse(decoded) as Record<string, Object>;
+          const okVal: boolean = parsed['ok'] === true;
+          const stVal: number = typeof parsed['status'] === 'number' ? parsed['status'] as number : 200;
+          const uVal: string = typeof parsed['url'] === 'string' ? parsed['url'] as string : targetUrl;
+          const bVal: string = typeof parsed['body'] === 'string' ? parsed['body'] as string : '';
+          this.finishBgWebFetch(okVal ? { ok: true, statusCode: stVal, finalUrl: uVal, bodyText: bVal } : undefined);
+          return;
+        }
+      } catch (_err) {
+        // Keep polling until timeout
+      }
+    }
+    this.finishBgWebFetch(undefined);
+  }
+
+  private scheduleBgWebSettle(finishedUrl: string): void {
+    this.bgWebCurrentUrl = finishedUrl;
+    if (this.bgWebResolver === undefined) {
+      return;
+    }
+    if (this.bgWebSettleTimer >= 0) {
+      clearTimeout(this.bgWebSettleTimer);
+    }
+    this.bgWebSettleTimer = setTimeout(() => {
+      this.bgWebSettleTimer = -1;
+      if (this.bgWebResolver === undefined) {
+        return;
+      }
+      if (this.bgWebMode === 'POST_PREP') {
+        this.bgWebMode = '';
+        void this.runArkWebSameOriginPost();
+        return;
+      }
+      if (this.bgWebMode !== 'GET') {
+        return;
+      }
+      const js: string = `(function(){try{var ct=String(document.contentType||'');var b=(ct.indexOf('json')>=0||(document.body&&document.body.children.length===1&&document.body.children[0].tagName==='PRE'))?(document.body?document.body.innerText:''):(document.documentElement?document.documentElement.outerHTML:'');return JSON.stringify({url:String(location.href||''),body:b});}catch(e){return '';}})()`;
+      this.bgWebController.runJavaScript(js).then((raw: string) => {
+        if (this.bgWebResolver === undefined) {
+          return;
+        }
+        let finalUrl: string = finishedUrl;
+        let bodyText: string = '';
+        try {
+          if (typeof raw === 'string' && raw.length > 2 && raw !== '""') {
+            const decoded: string = raw.startsWith('"') ? (JSON.parse(raw) as string) : raw;
+            const obj: Record<string, Object> = JSON.parse(decoded) as Record<string, Object>;
+            if (typeof obj['url'] === 'string' && (obj['url'] as string).length > 0) {
+              finalUrl = obj['url'] as string;
+            }
+            if (typeof obj['body'] === 'string') {
+              bodyText = obj['body'] as string;
+            }
+          }
+        } catch (_err) {
+          // Ignore parse issue
+        }
+        this.finishBgWebFetch({ ok: true, statusCode: this.bgWebStatus, finalUrl: finalUrl, bodyText: bodyText });
+      }).catch(() => {
+        this.finishBgWebFetch(undefined);
+      });
+    }, 220);
+  }
+
+  private runArkWebFetch(url: string, method: string, body: string, referer: string): Promise<WebTransportResponse | undefined> {
+    if (!this.bgWebReady || this.showWebLoginPanel || this.bgWebResolver !== undefined) {
+      return Promise.resolve(undefined);
+    }
+    return new Promise<WebTransportResponse | undefined>((resolve) => {
+      this.bgWebResolver = resolve;
+      this.bgWebStatus = 200;
+      this.bgWebTimer = setTimeout(() => {
+        this.finishBgWebFetch(undefined);
+      }, 15000);
+      try {
+        webview.WebCookieManager.putAcceptCookieEnabled(true);
+      } catch (_err) {
+        // Ignore
+      }
+      if (method === 'POST') {
+        this.bgWebPostUrl = url;
+        this.bgWebPostBody = body;
+        const targetHost: string = this.hostOfUrl(url);
+        const curHost: string = this.hostOfUrl(this.bgWebCurrentUrl);
+        if (targetHost.length > 0 && targetHost === curHost) {
+          this.bgWebMode = '';
+          void this.runArkWebSameOriginPost();
+        } else {
+          this.bgWebMode = 'POST_PREP';
+          const prepUrl: string = (referer.startsWith('https://') && this.hostOfUrl(referer) === targetHost)
+            ? referer : `https://${targetHost}/`;
+          try {
+            this.bgWebController.loadUrl(prepUrl);
+          } catch (_err) {
+            this.finishBgWebFetch(undefined);
+          }
+        }
+      } else {
+        this.bgWebMode = 'GET';
+        try {
+          if (referer.length > 0) {
+            this.bgWebController.loadUrl(url, [{ headerKey: 'Referer', headerValue: referer }]);
+          } else {
+            this.bgWebController.loadUrl(url);
+          }
+        } catch (_err) {
+          this.finishBgWebFetch(undefined);
+        }
+      }
+    });
+  }
+
   private async syncChaoxingTasks(silent: boolean = false): Promise<void> {
     if (this.chaoxingBusy || this.chaoxingService === undefined || !this.chaoxingService.isConnected()) {
       if (!silent) {
@@ -1826,6 +1986,9 @@ struct Index {
           this.state = diskState;
         }
       }
+      // Option A: Bind same-kernel ArkWeb transport before syncing so TLS/HTTP2/CookieManager match 9010 verify
+      this.chaoxingService.setWebTransport((url: string, method: string, body: string, referer: string) =>
+        this.runArkWebFetch(url, method, body, referer));
       // Account-wide sync: read every course visible to the authenticated account.
       let result: ChaoxingSyncResult = await this.chaoxingService.syncTasks(0, this.state.chaoxingRest, !silent);
       // 若 HTTP 罐子报鉴权失效，先从 WebView Cookie 罐回捞一次并重试（对齐双罐同步策略），避免误判掉线。
@@ -3597,6 +3760,42 @@ struct Index {
           }
         })
       }
+
+      // Hidden persistent same-kernel ArkWeb transport (1x1 transparent, shares WebCookieManager & TLS with verify WebView)
+      Web({ src: 'about:blank', controller: this.bgWebController })
+        .width(1)
+        .height(1)
+        .opacity(0)
+        .hitTestBehavior(HitTestMode.None)
+        .javaScriptAccess(true)
+        .domStorageAccess(true)
+        .onControllerAttached(() => {
+          try {
+            this.bgWebController.setCustomUserAgent(chaoxingUserAgent());
+            this.bgWebReady = true;
+          } catch (_err) {
+            this.bgWebReady = false;
+          }
+        })
+        .onPageBegin(() => {
+          if (this.bgWebSettleTimer >= 0) {
+            clearTimeout(this.bgWebSettleTimer);
+            this.bgWebSettleTimer = -1;
+          }
+        })
+        .onHttpErrorReceive((event) => {
+          if (this.bgWebResolver !== undefined && event !== undefined) {
+            const code: number = event.response.getResponseCode();
+            if (code >= 400) {
+              this.bgWebStatus = code;
+            }
+          }
+        })
+        .onPageEnd((event) => {
+          if (event !== undefined && event.url !== 'about:blank') {
+            this.scheduleBgWebSettle(event.url);
+          }
+        })
 
       // 首次启动隐私政策同意弹窗：未同意前遮挡全部界面，不启动任何联网/权限/定时任务。
       if (this.privacyGate) {

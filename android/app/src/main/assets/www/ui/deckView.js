@@ -80,6 +80,7 @@
   let detailLandscapeEl = null;
   let detailControlsEl = null;
   let detailPullCueEl = null;
+  let cachedReadoutEl = null;
   let detailOverlayEl = null;
   let detailActions = null;
   let detailPartFrac = 0;
@@ -653,24 +654,24 @@
     if (Math.abs(nextPart - detailPartFrac) > 0.005) {
       detailPartFrac = nextPart;
       layoutTransforms();
-      const readoutEl = document.querySelector('.deck-readout');
-      if (readoutEl) {
-        readoutEl.style.opacity = Math.max(0, 1 - nextPart * 1.25).toFixed(3);
-        readoutEl.style.transform = `translate3d(0, ${(nextPart * 18).toFixed(1)}px, 0)`;
+      if (!cachedReadoutEl) cachedReadoutEl = document.querySelector('.deck-readout');
+      if (cachedReadoutEl) {
+        cachedReadoutEl.style.opacity = Math.max(0, 1 - nextPart * 1.25).toFixed(3);
+        cachedReadoutEl.style.transform = `translate3d(0, ${(nextPart * 18).toFixed(1)}px, 0)`;
       }
     }
     if (detailBackdropEl) {
-      detailBackdropEl.style.opacity = Math.min(1, clamped / 0.45).toFixed(3);
+      detailBackdropEl.style.opacity = Math.min(1, clamped / 0.42).toFixed(3);
     }
     if (detailControlsEl) {
-      const cOp = Math.max(0, Math.min(1, (clamped - 0.16) / 0.54));
+      const cOp = Math.max(0, Math.min(1, (clamped - 0.18) / 0.50));
       detailControlsEl.style.opacity = cOp.toFixed(3);
-      detailControlsEl.style.transform = `translate3d(0, ${((1 - cOp) * 20).toFixed(1)}px, 0)`;
+      detailControlsEl.style.transform = `translate3d(0, ${((1 - cOp) * 18).toFixed(1)}px, 0)`;
     }
     if (detailBottomBarEl) {
-      const bOp = Math.max(0, Math.min(1, (clamped - 0.22) / 0.48));
+      const bOp = Math.max(0, Math.min(1, (clamped - 0.24) / 0.46));
       detailBottomBarEl.style.opacity = bOp.toFixed(3);
-      detailBottomBarEl.style.transform = `translate3d(0, ${((1 - bOp) * 18).toFixed(1)}px, 0)`;
+      detailBottomBarEl.style.transform = `translate3d(0, ${((1 - bOp) * 16).toFixed(1)}px, 0)`;
     }
     if (detailHeroEl && detailOriginRect && detailLandscapeEl) {
       // ZERO getBoundingClientRect() per frame! Use cached detailTargetRect measured once at mount.
@@ -687,17 +688,18 @@
         const scaleY = (tr && tr.height > 0) ? (1 + ((tr.height / detailOriginRect.width) - 1) * clamped) : 1;
         const rot = -90 * t;
 
-        // Cross-dissolve hero into real landscape card seamlessly (NEVER shows a blank pink card!)
-        const heroOp = clamped < 0.42 ? 1 : Math.max(0, 1 - (clamped - 0.42) / 0.42);
-        const landOp = clamped < 0.28 ? 0 : Math.min(1, (clamped - 0.28) / 0.44);
-        const landScale = 0.95 + 0.05 * landOp;
+        // Strictly complementary cross-dissolve (heroOp + landOp === 1) so translucent glass NEVER double-flashes!
+        const cross = Math.max(0, Math.min(1, (clamped - 0.36) / 0.36));
+        const heroOp = 1 - cross;
+        const landOp = cross;
+        const landScale = 0.97 + 0.03 * landOp;
 
         detailHeroEl.style.opacity = heroOp.toFixed(3);
         detailHeroEl.style.transform = `translate3d(${(cx - detailOriginRect.width * 0.5).toFixed(1)}px, ${(cy - detailOriginRect.height * 0.5).toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${scaleY.toFixed(3)}, ${scaleX.toFixed(3)})`;
         detailLandscapeEl.style.opacity = landOp.toFixed(3);
         detailLandscapeEl.style.transform = `scale(${landScale.toFixed(3)})`;
       } else {
-        const s = 0.94 + 0.06 * clamped;
+        const s = 0.95 + 0.05 * clamped;
         detailHeroEl.style.display = 'none';
         detailLandscapeEl.style.opacity = clamped.toFixed(3);
         detailLandscapeEl.style.transform = `translate3d(0, ${((1 - clamped) * 14).toFixed(1)}px, 0) scale(${s.toFixed(3)})`;
@@ -823,7 +825,7 @@
     detailOverlayEl.innerHTML = `
       <div id="cd-backdrop" class="card-detail-backdrop" style="opacity:${isLiveRefresh ? '1' : '0'}"></div>
       <div id="cd-pull-cue" class="detail-pull-cue hidden">继续下滑返回</div>
-      <div id="cd-hero" class="hero-morph-card skin-${skin}" style="width:${detailOriginRect.width}px;height:${detailOriginRect.height}px;display:${heroDisplay};padding:18px 18px 16px">
+      <div id="cd-hero" class="hero-morph-card skin-${skin}" style="width:${detailOriginRect.width}px;height:${detailOriginRect.height}px;display:${heroDisplay};padding:18px 18px 16px;transform:translate3d(${detailOriginRect.left.toFixed(1)}px,${detailOriginRect.top.toFixed(1)}px,0)">
         <div class="card-mesh-orbs"></div>
         <div class="card-glass-rim"></div>
         <div class="card-top-row">
@@ -872,7 +874,7 @@
           </div>
         </div>
 
-        <div id="cd-controls" style="display:flex;flex-direction:column;gap:12px">
+        <div id="cd-controls" style="display:flex;flex-direction:column;gap:12px;opacity:${isLiveRefresh ? '1' : '0'};transform:${isLiveRefresh ? 'none' : 'translate3d(0,18px,0)'}">
           <!-- 4-Tile Liquid Glass Quick Action Hub -->
           <div class="detail-quick-grid">
             <button class="detail-quick-tile" id="cd-btn-focus">
@@ -968,7 +970,7 @@
       </div>
 
       <!-- Sticky Frosted Glass Bottom Action Bar -->
-      <div id="cd-bottom-bar" class="detail-bottom-bar" style="opacity:${isLiveRefresh ? '1' : '0'}">
+      <div id="cd-bottom-bar" class="detail-bottom-bar" style="opacity:${isLiveRefresh ? '1' : '0'};transform:${isLiveRefresh ? 'none' : 'translate3d(0,16px,0)'}">
         <button class="btn ${detailConfirmDel ? 'danger-solid' : 'danger'}" id="cd-btn-del">${Icons.svg('trash', 15)} ${detailConfirmDel ? '确认删除' : '删除'}</button>
         <button class="btn tonal" id="cd-btn-edit">${Icons.svg('edit', 14)} 编辑</button>
         <button class="btn ${done ? 'tonal' : 'teal'} flex1" id="cd-btn-toggle">${done ? '恢复待办' : `${Icons.svg('check', 15)} 标记完成`}</button>
@@ -1035,7 +1037,8 @@
     } else {
       const startVal = detailMorphVal > 0.02 ? detailMorphVal : 0;
       detailSpring.setImmediate(startVal);
-      // Kick spring on next animation frame so DOM parse+layout never eats frame 1!
+      // Paint Frame 0 synchronously at exact card coordinates (ZERO top-left flash, ZERO controls blink!)
+      applyDetailMorphFrame(startVal);
       requestAnimationFrame(() => {
         if (!detailOpen) return;
         detailSpring.animateTo(1, 0.6, { response: 0.25, dampingRatio: 0.92, precision: 0.008 });

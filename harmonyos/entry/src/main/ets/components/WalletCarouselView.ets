@@ -1673,17 +1673,18 @@ export struct WalletCarouselView {
         this.morphScaleX = this.targetMorphScaleX();
         this.morphScaleY = this.targetMorphScaleY();
       });
-      // 2. Backdrop rises cleanly (matches Android clamped / 0.45)
+      // 2. Backdrop rises cleanly
       this.getUIContext().animateTo({ duration: 150, curve: easeOutCurve() }, () => {
         this.detailBackdropOpacity = 1;
       });
-      // 3. Android cross-dissolve: real upright landscape card fades in (0.95 -> 1.0) at +70ms while hero shell fades out at +105ms
+      // 3. Synchronized complementary cross-dissolve (hero out + landscape in simultaneously -> ZERO double-bright flash!)
       this.contentFadeTimer = setTimeout(() => {
         this.contentFadeTimer = -1;
         if (this.morphPhase !== 'opening') {
           return;
         }
-        this.getUIContext().animateTo({ duration: 155, curve: easeOutCurve() }, () => {
+        this.getUIContext().animateTo({ duration: 135, curve: easeOutCurve() }, () => {
+          this.morphHeroOpacity = 0;
           this.morphLandscapeAlpha = 1;
           this.morphLandscapeScale = 1.0;
           this.detailTier1Opacity = 1;
@@ -1693,17 +1694,7 @@ export struct WalletCarouselView {
           this.detailTier3Opacity = 1;
           this.detailTier3Y = 0;
         });
-      }, 68);
-
-      this.tier2Timer = setTimeout(() => {
-        this.tier2Timer = -1;
-        if (this.morphPhase !== 'opening') {
-          return;
-        }
-        this.getUIContext().animateTo({ duration: 125, curve: easeOutCurve() }, () => {
-          this.morphHeroOpacity = 0;
-        });
-      }, 105);
+      }, 72);
 
       this.morphTimer = setTimeout(() => {
         this.morphTimer = -1;
@@ -1713,8 +1704,8 @@ export struct WalletCarouselView {
           this.morphLandscapeAlpha = 1;
           this.morphLandscapeScale = 1.0;
         }
-      }, 295);
-    }, 16);
+      }, 280);
+    }, 0);
   }
 
   /**
@@ -2126,7 +2117,6 @@ export struct WalletCarouselView {
       ]
     })
     .border({ width: 1.2, color: '#B8FFFFFF' })
-    .backdropBlur(24)
     .shadow(Elevation.cardHero())
     .margin({ top: CAROUSEL_TOP_Y })
     .translate({ y: this.morphY })
@@ -2193,7 +2183,7 @@ export struct WalletCarouselView {
       ]
     })
     .border({ width: 1.2, color: '#B8FFFFFF' })
-    .backdropBlur(24)
+    .backdropBlur(this.morphPhase === 'open' ? 24 : 0)
     .shadow(Elevation.cardHero())
     .scale({ x: this.cardSwatchScale * this.morphLandscapeScale, y: this.cardSwatchScale * this.morphLandscapeScale })
     .opacity(this.morphPhase === 'open' ? 1 : this.morphLandscapeAlpha)

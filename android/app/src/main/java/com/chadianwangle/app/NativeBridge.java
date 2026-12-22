@@ -105,7 +105,22 @@ public class NativeBridge {
 
     @JavascriptInterface
     public void clearChaoxingSession() {
-        activity.runOnUiThread(() -> ChaoxingCookieJar.getInstance(activity).clear());
+        activity.runOnUiThread(() -> {
+            ChaoxingCookieJar.getInstance(activity).clear();
+            try {
+                CookieManager cm = CookieManager.getInstance();
+                cm.removeAllCookies(null);
+                cm.flush();
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void webViewFetchAsync(final String reqId, final String urlStr, final String method,
+                                  final String headersJson, final String body) {
+        activity.runWebViewFetch(reqId, urlStr, method, headersJson, body,
+                () -> nativeFetchAsync(reqId, urlStr, method, headersJson, body, false));
     }
 
     @JavascriptInterface

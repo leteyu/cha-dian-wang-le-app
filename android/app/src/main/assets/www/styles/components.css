@@ -832,11 +832,13 @@ body.dark .dock-menu-item.active .dmi-count { background: rgba(255, 255, 255, 0.
   justify-content: space-between;
   overflow: hidden;
   border: 1.2px solid rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
   box-shadow: var(--shadow-card);
   flex-shrink: 0;
   will-change: transform, opacity;
+}
+.card-detail-overlay.detail-ready .detail-landscape-card {
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
 }
 
 .hero-morph-card {
@@ -852,8 +854,6 @@ body.dark .dock-menu-item.active .dmi-count { background: rgba(255, 255, 255, 0.
   pointer-events: none;
   box-shadow: var(--shadow-card);
   border: 1.2px solid rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
   contain: layout style paint;
   will-change: transform, opacity;
   transform-origin: center center;
