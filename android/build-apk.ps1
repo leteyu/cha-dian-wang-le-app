@@ -101,7 +101,7 @@ if (!(Test-Path $Keystore)) {
   if ($LASTEXITCODE -ne 0) { throw "keytool failed" }
 }
 
-$SignedApk = Join-Path $OutDir "chadianwangle-v5.0.1-signed.apk"
+$SignedApk = Join-Path $OutDir "chadianwangle-v5.0.2-signed.apk"
 & $ApkSigner sign --ks $Keystore --ks-pass "env:CHADIAN_STORE_PASS" --key-pass "env:CHADIAN_KEY_PASS" --ks-key-alias $KeyAlias --out $SignedApk $AlignedApk
 if ($LASTEXITCODE -ne 0) { throw "apksigner sign failed" }
 

@@ -1,53 +1,75 @@
 /* ==========================================================================
- * 差点忘了 v5.0 · Apple iOS 26 Liquid Glass Optical Tokens
- * Cold Studio Canvas (#F4F6FA / #0D0F14) × 5-Tier Liquid Glass × 6 Iridescent Skins
+ * 差点忘了 v5.0.1 · Unified Apple Studio Liquid Glass Design Tokens
+ * Ground-Up Refactor — 1:1 Parity with HarmonyOS NEXT v3.4.2
+ * Cold Studio Canvas (#F4F6FA / #0D0F14) · Uniform Frosted Glass · 6 MESH_SKINS
  * ========================================================================== */
 :root {
   --safe-top: 28px;
   --safe-bottom: 18px;
   --ime-bottom: 0px;
 
-  /* Apple Studio Cold Canvas */
+  /* 1. Unified Radius Scale */
+  --r-card: 26px;
+  --r-surface: 22px;
+  --r-sheet: 30px;
+  --r-control: 14px;
+  --r-pill: 999px;
+
+  /* 2. Unified Motion Curves & Press Scales */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-drawer: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring-menu: cubic-bezier(0.22, 1.18, 0.36, 1);
+  --press-orb: 0.91;
+  --press-btn: 0.96;
+  --press-row: 0.982;
+
+  /* 3. Apple Studio Cold Canvas (Light Mode) */
   --bg-page: #F4F6FA;
   --bg-surface: #FFFFFF;
-  --bg-elevated: rgba(255, 255, 255, 0.92);
+  --bg-elevated: rgba(255, 255, 255, 0.94);
   --bg-tonal: rgba(15, 23, 42, 0.055);
   --bg-subtle: #EDF1F7;
-  --bg-input: rgba(15, 23, 42, 0.055);
-  --bg-overlay: rgba(13, 18, 30, 0.42);
+  --bg-input: rgba(15, 23, 42, 0.052);
+  --bg-overlay: rgba(13, 18, 30, 0.40);
 
-  /* 5-Tier Apple Liquid Glass Surfaces (Crystalline Low-Haze Tuning) */
-  --glass-pill-bg: rgba(255, 255, 255, 0.60);
-  --glass-toolbar-bg: rgba(244, 246, 250, 0.72);
-  --glass-dock-bg: rgba(255, 255, 255, 0.72);
-  --glass-sheet-bg: rgba(250, 252, 255, 0.84);
-  --glass-dialog-bg: rgba(255, 255, 255, 0.74);
+  /* 4. Pure Uniform Optical Frosted Glass (Zero Milky Wash, Zero Banding) */
+  --glass-pill-bg: rgba(255, 255, 255, 0.72);
+  --glass-toolbar-bg: rgba(244, 246, 250, 0.82);
+  --glass-dock-bg: rgba(255, 255, 255, 0.76);
   --glass-lens-bg: rgba(255, 255, 255, 0.96);
-  --glass-selected-row: rgba(255, 255, 255, 0.68);
-  --glass-selected-border: rgba(255, 255, 255, 0.88);
-  --glass-card-bg: rgba(255, 255, 255, 0.78);
-  --card-pill-bg: rgba(255, 255, 255, 0.56);
-  --card-pill-border: rgba(255, 255, 255, 0.72);
-  --card-rim-border: rgba(255, 255, 255, 0.62);
-  --card-track-bg: rgba(15, 23, 42, 0.12);
-  --card-mini-bg: rgba(255, 255, 255, 0.44);
+  --glass-sheet-bg: rgba(248, 250, 254, 0.92);
+  --glass-dialog-bg: rgba(255, 255, 255, 0.88);
+  --glass-card-bg: rgba(255, 255, 255, 0.86);
+  --glass-selected-row: rgba(255, 255, 255, 0.78);
+  --glass-selected-border: rgba(15, 23, 42, 0.10);
   --glass-border: rgba(15, 23, 42, 0.08);
   --glass-border-outer: rgba(15, 23, 42, 0.10);
-  /* Crisp subtle cool-white specular rim (balanced for light mode, zero milky wash) */
-  --glass-sheen: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.44) 0%,
-    rgba(246, 250, 255, 0.14) 11%,
-    rgba(255, 255, 255, 0.0) 22%,
-    rgba(255, 255, 255, 0.0) 100%
-  );
-  --glass-shadow: 0 12px 30px rgba(15, 23, 42, 0.095), 0 2px 8px rgba(15, 23, 42, 0.045);
-  --glass-dock-shadow: 0 10px 26px rgba(15, 23, 42, 0.088), 0 2px 7px rgba(15, 23, 42, 0.042), inset 0 1px 0 rgba(255, 255, 255, 0.86);
+  --glass-inset: rgba(255, 255, 255, 0.82);
 
-  /* Ink & Semantic Accents (WCAG AA+/AAA) */
+  /* Card Face Translucent Tokens (Consistent in Light & Dark) */
+  --card-pill-bg: rgba(255, 255, 255, 0.56);
+  --card-pill-border: rgba(255, 255, 255, 0.74);
+  --card-rim-border: rgba(255, 255, 255, 0.64);
+  --card-track-bg: rgba(15, 23, 42, 0.13);
+  --card-mini-bg: rgba(255, 255, 255, 0.46);
+
+  /* 5. Diffused Studio Elevation */
+  --hairline: rgba(15, 23, 42, 0.08);
+  --hairline-strong: rgba(15, 23, 42, 0.15);
+  --shadow-soft: 0 4px 16px rgba(15, 23, 42, 0.06);
+  --shadow-card: 0 22px 44px rgba(15, 23, 42, 0.14), 0 6px 16px rgba(15, 23, 42, 0.06);
+  --shadow-glass: 0 12px 30px rgba(15, 23, 42, 0.09), 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-dock: 0 10px 28px rgba(15, 23, 42, 0.10), 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-lens: 0 3px 10px rgba(15, 23, 42, 0.08);
+  --shadow-sheet: 0 -12px 42px rgba(15, 23, 42, 0.14);
+
+  /* 6. Ink & Semantic Accents (WCAG AA+/AAA) */
   --text-primary: #111622;
   --text-secondary: #4B5568;
   --text-muted: #7B8498;
+  --ink-bg: #141824;
+  --ink-fg: #FFFFFF;
+
   --accent: #2563EB;
   --accent-soft: rgba(37, 99, 235, 0.11);
   --accent-on-soft: #1D4ED8;
@@ -60,18 +82,7 @@
   --danger: #DC2626;
   --danger-soft: rgba(220, 38, 38, 0.11);
 
-  /* High-contrast Charcoal CTA */
-  --ink-bg: #141824;
-  --ink-fg: #FFFFFF;
-
-  /* Hairlines & Diffused Elevation */
-  --hairline: rgba(15, 23, 42, 0.08);
-  --hairline-strong: rgba(15, 23, 42, 0.15);
-  --shadow-soft: 0 4px 16px rgba(15, 23, 42, 0.06);
-  --shadow-card: 0 22px 44px rgba(15, 23, 42, 0.15), 0 6px 16px rgba(15, 23, 42, 0.07);
-  --shadow-sheet: 0 -12px 42px rgba(15, 23, 42, 0.14);
-
-  /* 6 Iridescent Luminous Skins — 1:1 Exact HarmonyOS MESH_SKINS (晨曦金 / 冰川蓝 / 青柠绿 / 樱桃粉 / 星云紫 / 琥珀桃) */
+  /* 7. 6 Iridescent Luminous Skins — Exact 1:1 HarmonyOS MESH_SKINS */
   --skin-gold-bg: linear-gradient(150deg, #FFEFC2 0%, #FFD68A 48%, #F2AE57 100%);
   --skin-gold-orb: radial-gradient(circle at 76% 74%, rgba(255, 159, 67, 0.47), transparent 60%), radial-gradient(circle at 18% 20%, rgba(255, 248, 225, 0.35), transparent 54%);
   --skin-gold-aura: rgba(242, 174, 87, 0.34);
@@ -107,51 +118,46 @@
   --skin-amber-aura: rgba(242, 148, 99, 0.34);
   --skin-amber-ink: #261810;
   --skin-amber-sub: #664026;
-
-  /* Motion Curves (Apple Fluid Interfaces & Emil Kowalski) */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-drawer: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring-menu: cubic-bezier(0.22, 1.18, 0.36, 1);
 }
 
+/* ==================== Dark Mode: Smoked Obsidian Studio ==================== */
 body.dark {
   --bg-page: #0D0F14;
   --bg-surface: #161922;
-  --bg-elevated: rgba(26, 30, 42, 0.94);
+  --bg-elevated: rgba(24, 28, 40, 0.94);
   --bg-tonal: rgba(255, 255, 255, 0.08);
   --bg-subtle: #1B1F2B;
   --bg-input: rgba(255, 255, 255, 0.08);
-  --bg-overlay: rgba(4, 6, 12, 0.66);
+  --bg-overlay: rgba(4, 6, 12, 0.68);
 
-  --glass-pill-bg: rgba(26, 31, 44, 0.72);
-  --glass-toolbar-bg: rgba(16, 19, 28, 0.78);
-  --glass-dock-bg: rgba(20, 24, 34, 0.78);
-  --glass-sheet-bg: rgba(22, 26, 36, 0.88);
-  --glass-dialog-bg: rgba(24, 28, 40, 0.84);
-  --glass-lens-bg: rgba(255, 255, 255, 0.12);
-  --glass-selected-row: rgba(255, 255, 255, 0.10);
-  --glass-selected-border: rgba(255, 255, 255, 0.15);
-  --glass-card-bg: rgba(24, 28, 40, 0.76);
-  --card-pill-bg: rgba(255, 255, 255, 0.13);
-  --card-pill-border: rgba(255, 255, 255, 0.22);
-  --card-rim-border: rgba(255, 255, 255, 0.20);
-  --card-track-bg: rgba(255, 255, 255, 0.16);
-  --card-mini-bg: rgba(255, 255, 255, 0.08);
+  --glass-pill-bg: rgba(24, 28, 40, 0.78);
+  --glass-toolbar-bg: rgba(16, 19, 28, 0.84);
+  --glass-dock-bg: rgba(22, 26, 36, 0.82);
+  --glass-lens-bg: rgba(255, 255, 255, 0.13);
+  --glass-sheet-bg: rgba(20, 24, 34, 0.94);
+  --glass-dialog-bg: rgba(24, 28, 40, 0.90);
+  --glass-card-bg: rgba(24, 28, 40, 0.80);
+  --glass-selected-row: rgba(255, 255, 255, 0.11);
+  --glass-selected-border: rgba(255, 255, 255, 0.16);
   --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-border-outer: rgba(255, 255, 255, 0.10);
-  --glass-sheen: linear-gradient(
-    180deg,
-    rgba(226, 236, 255, 0.09) 0%,
-    rgba(226, 236, 255, 0.02) 10%,
-    rgba(255, 255, 255, 0.0) 20%,
-    rgba(255, 255, 255, 0.0) 100%
-  );
-  --glass-shadow: 0 14px 34px rgba(0, 0, 0, 0.48), 0 3px 10px rgba(0, 0, 0, 0.28);
-  --glass-dock-shadow: 0 16px 38px rgba(0, 0, 0, 0.56), 0 4px 12px rgba(0, 0, 0, 0.34), inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  --glass-border-outer: rgba(255, 255, 255, 0.11);
+  --glass-inset: rgba(255, 255, 255, 0.10);
+
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.17);
+  --shadow-soft: 0 6px 20px rgba(0, 0, 0, 0.38);
+  --shadow-card: 0 24px 48px rgba(0, 0, 0, 0.62), 0 6px 16px rgba(0, 0, 0, 0.36);
+  --shadow-glass: 0 14px 34px rgba(0, 0, 0, 0.48), 0 3px 10px rgba(0, 0, 0, 0.28);
+  --shadow-dock: 0 16px 38px rgba(0, 0, 0, 0.56), 0 4px 12px rgba(0, 0, 0, 0.34);
+  --shadow-lens: 0 4px 14px rgba(0, 0, 0, 0.32);
+  --shadow-sheet: 0 -14px 44px rgba(0, 0, 0, 0.68);
 
   --text-primary: #F4F7FC;
   --text-secondary: #B1BACB;
   --text-muted: #7C869B;
+  --ink-bg: #F4F7FC;
+  --ink-fg: #0D0F14;
+
   --accent: #60A5FA;
   --accent-soft: rgba(96, 165, 250, 0.18);
   --accent-on-soft: #93C5FD;
@@ -164,25 +170,10 @@ body.dark {
   --danger: #F87171;
   --danger-soft: rgba(248, 113, 113, 0.18);
 
-  --ink-bg: #F4F7FC;
-  --ink-fg: #0D0F14;
-
-  --hairline: rgba(255, 255, 255, 0.10);
-  --hairline-strong: rgba(255, 255, 255, 0.18);
-  --shadow-soft: 0 6px 20px rgba(0, 0, 0, 0.38);
-  --shadow-card: 0 24px 48px rgba(0, 0, 0, 0.62), 0 6px 16px rgba(0, 0, 0, 0.36);
-  --shadow-sheet: 0 -14px 44px rgba(0, 0, 0, 0.66);
-
-  /* Dark-mode cards match HarmonyOS 1:1: luminous jewel-pastel cards popping on #0D0F14 obsidian! */
-  --card-pill-bg: rgba(255, 255, 255, 0.54);
-  --card-pill-border: rgba(255, 255, 255, 0.72);
-  --card-rim-border: rgba(255, 255, 255, 0.62);
-  --card-track-bg: rgba(15, 23, 42, 0.14);
-  --card-mini-bg: rgba(255, 255, 255, 0.46);
-  --skin-gold-aura: rgba(242, 174, 87, 0.24);
-  --skin-sky-aura: rgba(119, 178, 250, 0.24);
-  --skin-mint-aura: rgba(153, 228, 188, 0.22);
-  --skin-rose-aura: rgba(242, 133, 125, 0.24);
-  --skin-violet-aura: rgba(145, 165, 251, 0.24);
-  --skin-amber-aura: rgba(242, 148, 99, 0.24);
+  --skin-gold-aura: rgba(242, 174, 87, 0.22);
+  --skin-sky-aura: rgba(119, 178, 250, 0.22);
+  --skin-mint-aura: rgba(153, 228, 188, 0.20);
+  --skin-rose-aura: rgba(242, 133, 125, 0.22);
+  --skin-violet-aura: rgba(145, 165, 251, 0.22);
+  --skin-amber-aura: rgba(242, 148, 99, 0.22);
 }
