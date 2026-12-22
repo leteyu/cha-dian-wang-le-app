@@ -84,6 +84,16 @@ public class NativeBridge {
     }
 
     @JavascriptInterface
+    public void hapticSuccess() {
+        activity.performHapticLevel(3);
+    }
+
+    @JavascriptInterface
+    public void hapticSoft() {
+        activity.performHapticLevel(4);
+    }
+
+    @JavascriptInterface
     public void setSystemBarTheme(boolean isDark) {
         activity.applySystemBarAppearance(isDark);
     }

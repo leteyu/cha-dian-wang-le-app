@@ -18,6 +18,7 @@ import {
   liquidIconSwapTransition,
 } from '../common/LiquidMotion';
 import { WalletFilterCounts } from '../common/TaskLogic';
+import { Haptics } from '../common/HapticFeedback';
 
 interface StatusMenuItem {
   key: string;
@@ -333,6 +334,7 @@ export struct LiquidGlassDock {
   }
 
   private toggleMenu(kind: string): void {
+    Haptics.light();
     if (this.activeMenu === kind) {
       this.closeMenu(true, true);
     } else {
@@ -1099,6 +1101,7 @@ export struct LiquidGlassDock {
             const nearest: number = Math.max(0, Math.min(this.slotCount - 1, Math.round(this.lensX / this.slotStep)));
             if (this.hoverIndex !== nearest) {
               this.hoverIndex = nearest;
+              Haptics.tick();
               this.syncMenuForHoverSlot(nearest);
             }
           })

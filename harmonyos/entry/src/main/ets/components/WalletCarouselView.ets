@@ -24,6 +24,7 @@ import {
   liquidPopTransition,
 } from '../common/LiquidMotion';
 import { formatDateTime, formatFullDateTime, parseDueMs } from '../common/DateUtils';
+import { Haptics } from '../common/HapticFeedback';
 import {
   dueTone,
   isTaskDone,
@@ -802,6 +803,11 @@ struct DeckCardSlot {
             const readyNow: boolean = this.dragY <= this.completeThreshold;
             if (this.dragReady !== readyNow) {
               this.dragReady = readyNow;
+              if (readyNow) {
+                Haptics.confirm();
+              } else {
+                Haptics.tick();
+              }
             }
             this.emitCueIfChanged(this.dragY < -14, readyNow);
           })
@@ -1169,6 +1175,7 @@ struct ContinuousCardSwiper {
               this.metricModifier.applyCrossfade(fadeOpacity, fadeX, fadeY, fadeScale);
               if (this.displayIndex !== nearest) {
                 this.displayIndex = nearest;
+                Haptics.tick();
               }
             }
           })
@@ -1654,6 +1661,7 @@ export struct WalletCarouselView {
     this.detailPulling = false;
     this.detailPullStartedAtTop = false;
     this.morphPhase = 'opening';
+    Haptics.light();
     this.onExpandedChange(true);
 
     setTimeout(() => {
@@ -1742,6 +1750,7 @@ export struct WalletCarouselView {
       this.morphLandscapeScale = 1.0;
     }
     this.morphPhase = 'closing';
+    Haptics.light();
 
     setTimeout(() => {
       // 1. Controls & settled landscape card dissolve out cleanly while hero card takes over
@@ -2642,6 +2651,7 @@ export struct WalletCarouselView {
                   }
                 })
                 .onClick(() => {
+                  Haptics.tick();
                   this.setTaskSkin(task.id, skin.id);
                 })
               }, (skin: MeshSkin) => `swatch-${skin.id}`)
@@ -2713,6 +2723,7 @@ export struct WalletCarouselView {
                     }
                   })
                   .onClick(() => {
+                    Haptics.tick();
                     this.onUpdateProgress(task.id, stop);
                   })
               }, (stop: number) => `exp-stop-${stop}`)
@@ -2968,10 +2979,12 @@ export struct WalletCarouselView {
           }
           if (!this.confirmDetailDelete) {
             this.confirmDetailDelete = true;
+            Haptics.tick();
             return;
           }
           const delId: string = task.id;
           this.confirmDetailDelete = false;
+          Haptics.heavy();
           this.collapseExpandedDetail();
           this.onDeleteTask(delId);
         })
@@ -3019,6 +3032,7 @@ export struct WalletCarouselView {
             return;
           }
           this.confirmDetailDelete = false;
+          Haptics.success();
           this.onCompleteTask(task.id);
           this.collapseExpandedDetail();
         })

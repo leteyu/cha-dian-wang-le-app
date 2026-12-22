@@ -1282,7 +1282,8 @@
     if (toggleBtn) {
       toggleBtn.onclick = () => {
         if (!guard()) return;
-        if (Bridge && Bridge.hapticConfirm) Bridge.hapticConfirm();
+        if (Bridge && Bridge.hapticSuccess) Bridge.hapticSuccess();
+        else if (Bridge && Bridge.hapticConfirm) Bridge.hapticConfirm();
         closeCardDetail(false);
         Store.toggleTaskDone(t.id);
       };
@@ -1319,12 +1320,14 @@
     let startX = 0;
     const velY = new Motion.EmaVelocity(0.62);
 
+    let pullCueWasReady = false;
     detailScrollEl.addEventListener('touchstart', (e) => {
       if (!detailOpen || !detailInteractive || e.touches.length !== 1) return;
       if (e.target && e.target.closest && e.target.closest('input, textarea, .sibling-strip')) return;
       if (detailScrollEl.scrollTop <= 2) {
         tracking = true;
         pulling = false;
+        pullCueWasReady = false;
         startY = e.touches[0].clientY;
         startX = e.touches[0].clientX;
         detailPullY = 0;
@@ -1371,6 +1374,11 @@
         if (detailPullCueEl) {
           if (detailPullY > 14) {
             const ready = detailPullY >= 76;
+            if (ready !== pullCueWasReady) {
+              pullCueWasReady = ready;
+              if (Bridge && Bridge.hapticSoft) Bridge.hapticSoft();
+              else if (Bridge && Bridge.hapticTick) Bridge.hapticTick();
+            }
             detailPullCueEl.classList.remove('hidden');
             detailPullCueEl.classList.toggle('ready', ready);
             detailPullCueEl.textContent = ready ? '松手返回卡包' : '继续下滑返回';
@@ -1394,6 +1402,7 @@
       }
 
       if (detailPullY >= 76 || velY.value > 0.45) {
+        if (Bridge && Bridge.hapticSoft) Bridge.hapticSoft();
         closeCardDetail(false);
       } else {
         detailScrollEl.style.transition = 'transform 260ms cubic-bezier(0.23, 1, 0.32, 1)';

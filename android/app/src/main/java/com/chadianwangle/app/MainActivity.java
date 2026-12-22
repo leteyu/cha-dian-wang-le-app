@@ -921,20 +921,65 @@ public class MainActivity extends Activity {
         performHapticLevel(strong ? 1 : 0);
     }
 
-    /** 0 = CLOCK_TICK, 1 = CONFIRM (API 30+ / VIRTUAL_KEY fallback), 2 = HEAVY (LONG_PRESS) */
+    private long lastHapticTickMs = 0L;
+
+    /**
+     * Multi-tier Linear-Motor Haptic Engine:
+     * 0 = TICK (detent), 1 = CONFIRM (click), 2 = HEAVY (thud), 3 = SUCCESS (double-pulse), 4 = SOFT (feather)
+     */
     public void performHapticLevel(int level) {
+        if (level == 0 || level == 4) {
+            long now = System.currentTimeMillis();
+            if (now - lastHapticTickMs < 26L) return;
+            lastHapticTickMs = now;
+        }
         runOnUiThread(() -> {
-            if (rootLayout == null) return;
-            int code;
-            if (level >= 2) {
-                code = HapticFeedbackConstants.LONG_PRESS;
-            } else if (level == 1) {
-                code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                        ? HapticFeedbackConstants.CONFIRM
-                        : HapticFeedbackConstants.VIRTUAL_KEY;
-            } else {
-                code = HapticFeedbackConstants.CLOCK_TICK;
+            try {
+                android.os.Vibrator vib = (android.os.Vibrator) getSystemService(android.content.Context.VIBRATOR_SERVICE);
+                if (vib != null && vib.hasVibrator()) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        if (level == 3) {
+                            android.os.VibrationEffect eff = android.os.VibrationEffect.startComposition()
+                                    .addPrimitive(android.os.VibrationEffect.Composition.PRIMITIVE_CLICK, 0.65f)
+                                    .addPrimitive(android.os.VibrationEffect.Composition.PRIMITIVE_CLICK, 0.95f, 52)
+                                    .compose();
+                            vib.vibrate(eff);
+                            return;
+                        } else if (level == 0) {
+                            vib.vibrate(android.os.VibrationEffect.startComposition()
+                                    .addPrimitive(android.os.VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.58f)
+                                    .compose());
+                            return;
+                        } else if (level == 4) {
+                            vib.vibrate(android.os.VibrationEffect.startComposition()
+                                    .addPrimitive(android.os.VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.36f)
+                                    .compose());
+                            return;
+                        } else if (level == 1) {
+                            vib.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_CLICK));
+                            return;
+                        } else if (level == 2) {
+                            vib.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_HEAVY_CLICK));
+                            return;
+                        }
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        int effId = level == 3 ? android.os.VibrationEffect.EFFECT_DOUBLE_CLICK
+                                : (level == 2 ? android.os.VibrationEffect.EFFECT_HEAVY_CLICK
+                                : (level == 1 ? android.os.VibrationEffect.EFFECT_CLICK
+                                : android.os.VibrationEffect.EFFECT_TICK));
+                        vib.vibrate(android.os.VibrationEffect.createPredefined(effId));
+                        return;
+                    }
+                }
+            } catch (Exception ignored) {
+                // Fall through to View haptic feedback
             }
+            if (rootLayout == null) return;
+            int code = level >= 2
+                    ? HapticFeedbackConstants.LONG_PRESS
+                    : (level == 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                        ? HapticFeedbackConstants.CONFIRM
+                        : HapticFeedbackConstants.CLOCK_TICK);
             rootLayout.performHapticFeedback(code, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         });
     }
