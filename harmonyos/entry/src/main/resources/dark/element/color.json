@@ -1,0 +1,448 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#0D0F14"
+    },
+    {
+      "name": "bg_page",
+      "value": "#0D0F14"
+    },
+    {
+      "name": "bg_surface",
+      "value": "#161922"
+    },
+    {
+      "name": "bg_surface_elevated",
+      "value": "#1E212B"
+    },
+    {
+      "name": "bg_tonal",
+      "value": "#232630"
+    },
+    {
+      "name": "bg_subtle",
+      "value": "#1B1E26"
+    },
+    {
+      "name": "bg_input",
+      "value": "#252934"
+    },
+    {
+      "name": "bg_nav",
+      "value": "#20232C"
+    },
+    {
+      "name": "bg_overlay",
+      "value": "#99000000"
+    },
+    {
+      "name": "bg_toast",
+      "value": "#F2F4F7"
+    },
+    {
+      "name": "text_toast",
+      "value": "#111318"
+    },
+    {
+      "name": "text_toast_action",
+      "value": "#2563EB"
+    },
+    {
+      "name": "text_primary",
+      "value": "#F4F7FC"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#B1BACB"
+    },
+    {
+      "name": "text_muted",
+      "value": "#7C869B"
+    },
+    {
+      "name": "text_on_accent",
+      "value": "#0D0F14"
+    },
+    {
+      "name": "border_hairline",
+      "value": "#2A2E3A"
+    },
+    {
+      "name": "border_strong",
+      "value": "#3B4050"
+    },
+    {
+      "name": "accent",
+      "value": "#F5F7FA"
+    },
+    {
+      "name": "accent_container",
+      "value": "#2A2E3B"
+    },
+    {
+      "name": "accent_on_container",
+      "value": "#F5F7FA"
+    },
+    {
+      "name": "accent_soft",
+      "value": "#393F50"
+    },
+    {
+      "name": "accent_press",
+      "value": "#D8DDE6"
+    },
+    {
+      "name": "teal",
+      "value": "#4ADE80"
+    },
+    {
+      "name": "teal_soft",
+      "value": "#143824"
+    },
+    {
+      "name": "orange",
+      "value": "#FB923C"
+    },
+    {
+      "name": "orange_soft",
+      "value": "#422E10"
+    },
+    {
+      "name": "danger",
+      "value": "#F87171"
+    },
+    {
+      "name": "danger_soft",
+      "value": "#451A1A"
+    },
+    {
+      "name": "tag_homework_fg",
+      "value": "#93C5FD"
+    },
+    {
+      "name": "tag_homework_bg",
+      "value": "#172E52"
+    },
+    {
+      "name": "tag_exam_fg",
+      "value": "#C4B5FD"
+    },
+    {
+      "name": "tag_exam_bg",
+      "value": "#2E1F59"
+    },
+    {
+      "name": "tag_chapter_fg",
+      "value": "#86EFAC"
+    },
+    {
+      "name": "tag_chapter_bg",
+      "value": "#143D28"
+    },
+    {
+      "name": "tag_other_fg",
+      "value": "#CBD5E1"
+    },
+    {
+      "name": "tag_other_bg",
+      "value": "#292D38"
+    },
+    {
+      "name": "pass_blue",
+      "value": "#2563EB"
+    },
+    {
+      "name": "pass_blue_accent",
+      "value": "#3B82F6"
+    },
+    {
+      "name": "pass_indigo",
+      "value": "#4F46E5"
+    },
+    {
+      "name": "pass_indigo_accent",
+      "value": "#6366F1"
+    },
+    {
+      "name": "pass_green",
+      "value": "#16A34A"
+    },
+    {
+      "name": "pass_green_accent",
+      "value": "#22C55E"
+    },
+    {
+      "name": "pass_amber",
+      "value": "#D97706"
+    },
+    {
+      "name": "pass_amber_accent",
+      "value": "#F59E0B"
+    },
+    {
+      "name": "pass_red",
+      "value": "#DC2626"
+    },
+    {
+      "name": "pass_red_accent",
+      "value": "#EF4444"
+    },
+    {
+      "name": "glass_surface",
+      "value": "#A81B1E28"
+    },
+    {
+      "name": "glass_strong",
+      "value": "#BD1E222E"
+    },
+    {
+      "name": "glass_sheet",
+      "value": "#CC151821"
+    },
+    {
+      "name": "glass_lens",
+      "value": "#24FFFFFF"
+    },
+    {
+      "name": "glass_border",
+      "value": "#1CFFFFFF"
+    },
+    {
+      "name": "glass_border_strong",
+      "value": "#26FFFFFF"
+    },
+    {
+      "name": "glass_shadow",
+      "value": "#8C000000"
+    },
+    {
+      "name": "ambient_orb_1",
+      "value": "#66A36629"
+    },
+    {
+      "name": "ambient_orb_2",
+      "value": "#59257850"
+    },
+    {
+      "name": "ambient_orb_3",
+      "value": "#5499362B"
+    },
+    {
+      "name": "glass_ultra_clear",
+      "value": "#C4181C26"
+    },
+    {
+      "name": "glass_card_body",
+      "value": "#171920"
+    },
+    {
+      "name": "glass_sheen_top",
+      "value": "#14FFFFFF"
+    },
+    {
+      "name": "glass_sheen_bottom",
+      "value": "#00FFFFFF"
+    },
+    {
+      "name": "glass_tint_blue",
+      "value": "#444B86CC"
+    },
+    {
+      "name": "glass_tint_emerald",
+      "value": "#4436B877"
+    },
+    {
+      "name": "ink_btn_bg",
+      "value": "#F4F7FC"
+    },
+    {
+      "name": "ink_btn_fg",
+      "value": "#0D0F14"
+    },
+    {
+      "name": "card_hairline",
+      "value": "#1FFFFFFF"
+    },
+    {
+      "name": "card_shadow_soft",
+      "value": "#40000000"
+    },
+    {
+      "name": "card_shadow_hero",
+      "value": "#66000000"
+    },
+    {
+      "name": "sheet_shadow",
+      "value": "#7A000000"
+    },
+    {
+      "name": "card_tint_blue",
+      "value": "#1C5A9CE6"
+    },
+    {
+      "name": "card_tint_indigo",
+      "value": "#1C9B89F5"
+    },
+    {
+      "name": "card_tint_amber",
+      "value": "#1CF5A84B"
+    },
+    {
+      "name": "card_tint_red",
+      "value": "#1CF06A5B"
+    },
+    {
+      "name": "card_tint_teal",
+      "value": "#1C45C989"
+    },
+    {
+      "name": "card_tint_clear",
+      "value": "#00171920"
+    },
+    {
+      "name": "dial_bezel_outer",
+      "value": "#262933"
+    },
+    {
+      "name": "dial_bezel_inner",
+      "value": "#16181F"
+    },
+    {
+      "name": "dial_well_top",
+      "value": "#3C404E"
+    },
+    {
+      "name": "dial_well_bottom",
+      "value": "#1E2028"
+    },
+    {
+      "name": "dial_ridge_light",
+      "value": "#9AA2B4"
+    },
+    {
+      "name": "dial_ridge_mid",
+      "value": "#6A7182"
+    },
+    {
+      "name": "dial_ridge_dark",
+      "value": "#3A3E4A"
+    },
+    {
+      "name": "dock_squircle_bg",
+      "value": "#22252F"
+    },
+    {
+      "name": "dock_squircle_fg",
+      "value": "#C8CEDB"
+    },
+    {
+      "name": "dock_pill_bg",
+      "value": "#242731"
+    },
+    {
+      "name": "dock_pill_active",
+      "value": "#3B4050"
+    },
+    {
+      "name": "dock_pill_fg",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "dock_pill_muted",
+      "value": "#8E96A6"
+    },
+    {
+      "name": "deck_frame_cream",
+      "value": "#B89352"
+    },
+    {
+      "name": "deck_frame_coral",
+      "value": "#B55D54"
+    },
+    {
+      "name": "deck_frame_mint",
+      "value": "#4A9E72"
+    },
+    {
+      "name": "deck_frame_sky",
+      "value": "#4C83BA"
+    },
+    {
+      "name": "deck_frame_apricot",
+      "value": "#BD7D42"
+    },
+    {
+      "name": "deck_frame_lavender",
+      "value": "#7E6BC2"
+    },
+    {
+      "name": "deck_inner_cream_top",
+      "value": "#363A46"
+    },
+    {
+      "name": "deck_inner_cream_bot",
+      "value": "#9E6E2F"
+    },
+    {
+      "name": "deck_inner_coral_top",
+      "value": "#4A2B32"
+    },
+    {
+      "name": "deck_inner_coral_bot",
+      "value": "#9C463B"
+    },
+    {
+      "name": "deck_inner_mint_top",
+      "value": "#1F4236"
+    },
+    {
+      "name": "deck_inner_mint_bot",
+      "value": "#38855D"
+    },
+    {
+      "name": "deck_inner_sky_top",
+      "value": "#23344D"
+    },
+    {
+      "name": "deck_inner_sky_bot",
+      "value": "#3F78B5"
+    },
+    {
+      "name": "deck_inner_apricot_top",
+      "value": "#423222"
+    },
+    {
+      "name": "deck_inner_apricot_bot",
+      "value": "#A6652A"
+    },
+    {
+      "name": "deck_inner_lavender_top",
+      "value": "#2E274A"
+    },
+    {
+      "name": "deck_inner_lavender_bot",
+      "value": "#6B56B8"
+    },
+    {
+      "name": "deck_frame_ink_dark",
+      "value": "#16181D"
+    },
+    {
+      "name": "deck_frame_ink_light",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "deck_cream_ink",
+      "value": "#F7F9FC"
+    },
+    {
+      "name": "deck_cream_sub_ink",
+      "value": "#D0D6E2"
+    },
+    {
+      "name": "deck_cream_pill_bg",
+      "value": "#29FFFFFF"
+    }
+  ]
+}

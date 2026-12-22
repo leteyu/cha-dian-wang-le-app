@@ -1,0 +1,11 @@
+{
+  "app": {
+    "bundleName": "com.chadianwang.reminder",
+    "vendor": "chadianwang",
+    "versionCode": 3004002,
+    "versionName": "3.4.2",
+    "buildVersion": "3.4.2",
+    "icon": "$media:layered_image",
+    "label": "$string:app_name"
+  }
+}

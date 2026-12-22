@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "3.0.4",
+  "description": "差点忘了 HarmonyOS 原生入口模块",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {}
+}

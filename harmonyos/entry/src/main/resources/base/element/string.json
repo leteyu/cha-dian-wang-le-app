@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "差点忘了 · 完全本机运行的 HarmonyOS 学习任务提醒"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "本机学习任务、进度与提醒"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "差点忘了"
+    },
+    {
+      "name": "calendar_permission_reason",
+      "value": "用于将学习通考试安排写入系统日历。仅在你主动添加考试日程时申请。"
+    },
+    {
+      "name": "calendar_read_permission_reason",
+      "value": "用于识别本应用创建的考试日历，避免重复创建。仅在你主动添加考试日程时申请。"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "network-security-config": {
+    "base-config": {
+      "cleartextTrafficPermitted": false
+    },
+    "domain-config": [
+      {
+        "domains": [
+          {
+            "name": "chaoxing.com",
+            "include-subdomains": true
+          },
+          {
+            "name": "xuexitong.com",
+            "include-subdomains": true
+          }
+        ],
+        "cleartextTrafficPermitted": true
+      }
+    ]
+  }
+}

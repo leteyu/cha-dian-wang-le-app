@@ -1,0 +1,24 @@
+# Secrets & signing keys (NEVER commit)
+*.p12
+*.jks
+*.keystore
+*.p7b
+*.cer
+.sign/
+*.bak*
+local.properties
+
+# Build outputs
+build/
+build_apk/
+entry/build/
+.hvigor/
+.gradle/
+.cxx/
+oh_modules/
+.idea/
+preview/
+*.hap
+*.apk
+.DS_Store
+Thumbs.db
