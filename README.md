@@ -12,7 +12,7 @@
 
 | 平台 | 最新版本 | 包名 | 获取方式 |
 | :--- | :--- | :--- | :--- |
-| **Android** | `v5.0.2` (`502`) | `com.chadianwangle.app` | 👉 [下载签名 APK（165 KB）](https://github.com/leteyu/cha-dian-wang-le-app/releases/download/v5.0.2/chadianwangle-v5.0.2-signed.apk)（Android 8.0+，SHA-256 `883ef777…2c35`） |
+| **Android** | `v5.0.2` (`502`) | `com.chadianwangle.app` | 👉 [下载签名 APK（165 KB）](https://github.com/leteyu/cha-dian-wang-le-app/releases/download/v5.0.2/chadianwangle-v5.0.2-signed.apk)（Android 8.0+，SHA-256 `345d3d17…b4aa`） |
 | **HarmonyOS NEXT** | `v3.4.2` (`3004002`) | `com.chadianwang.reminder` | 🔧 **不分发预签名 HAP** · 拉取 [`harmonyos/`](./harmonyos) 源码使用 DevEco Studio 自行签名构建，或等待后续正式上架 **华为应用市场（AppGallery）**，敬请期待！ |
 
 ---

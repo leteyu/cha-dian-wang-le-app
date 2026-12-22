@@ -242,9 +242,11 @@
     const rect = stageEl.getBoundingClientRect();
     if (rect.width > 0) stageW = rect.width;
     if (rect.height > 0) stageH = rect.height;
-    const maxH = Math.max(264, stageH - 18);
-    cardW = Math.min(242, Math.max(208, Math.round(stageW * 0.64)));
-    cardH = Math.min(360, maxH, Math.round(cardW * 1.49));
+    // Exact 1:1 HarmonyOS commanding pass card dimensions (236x352), proportionally scaled only on tiny screens
+    const maxH = Math.max(264, stageH - 16);
+    const fit = Math.min(1, maxH / 352, Math.max(0.76, (stageW - 56) / 236));
+    cardW = Math.round(236 * fit);
+    cardH = Math.round(352 * fit);
     baseLeft = Math.round((stageW - cardW) * 0.5);
     baseTop = Math.round((stageH - cardH) * 0.5);
   }

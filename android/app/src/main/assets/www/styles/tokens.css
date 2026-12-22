@@ -82,42 +82,42 @@
   --danger: #DC2626;
   --danger-soft: rgba(220, 38, 38, 0.11);
 
-  /* 7. 6 Iridescent Luminous Skins — Exact 1:1 HarmonyOS MESH_SKINS */
-  --skin-gold-bg: linear-gradient(150deg, #FFEFC2 0%, #FFD68A 48%, #F2AE57 100%);
-  --skin-gold-orb: radial-gradient(circle at 76% 74%, rgba(255, 159, 67, 0.47), transparent 60%), radial-gradient(circle at 18% 20%, rgba(255, 248, 225, 0.35), transparent 54%);
+  /* 7. 6 Ultra-Translucent Glass Skins — Exact 1:1 HarmonyOS MESH_SKINS (#7A/#6B/#75) */
+  --skin-gold-bg: linear-gradient(150deg, rgba(255, 239, 194, 0.48) 0%, rgba(255, 214, 138, 0.42) 48%, rgba(242, 174, 87, 0.46) 100%);
+  --skin-gold-orb: radial-gradient(circle at 76% 74%, rgba(255, 159, 67, 0.28), transparent 60%), radial-gradient(circle at 18% 20%, rgba(255, 248, 225, 0.22), transparent 54%);
   --skin-gold-aura: rgba(242, 174, 87, 0.34);
   --skin-gold-ink: #24180A;
-  --skin-gold-sub: #664920;
+  --skin-gold-sub: #593F1B;
 
-  --skin-sky-bg: linear-gradient(150deg, #DCEBFF 0%, #B3D6FF 48%, #77B2FA 100%);
-  --skin-sky-orb: radial-gradient(circle at 76% 74%, rgba(79, 156, 249, 0.44), transparent 60%), radial-gradient(circle at 18% 20%, rgba(226, 206, 255, 0.36), transparent 54%);
+  --skin-sky-bg: linear-gradient(150deg, rgba(220, 235, 255, 0.48) 0%, rgba(179, 214, 255, 0.42) 48%, rgba(119, 178, 250, 0.46) 100%);
+  --skin-sky-orb: radial-gradient(circle at 76% 74%, rgba(79, 156, 249, 0.28), transparent 60%), radial-gradient(circle at 18% 20%, rgba(226, 206, 255, 0.22), transparent 54%);
   --skin-sky-aura: rgba(119, 178, 250, 0.34);
-  --skin-sky-ink: #101B2E;
-  --skin-sky-sub: #375075;
+  --skin-sky-ink: #0F1B2E;
+  --skin-sky-sub: #2E486E;
 
-  --skin-mint-bg: linear-gradient(150deg, #D5F7E6 0%, #99E4BC 48%, #C8DF78 100%);
-  --skin-mint-orb: radial-gradient(circle at 76% 74%, rgba(63, 209, 140, 0.43), transparent 60%), radial-gradient(circle at 18% 20%, rgba(245, 228, 124, 0.40), transparent 54%);
+  --skin-mint-bg: linear-gradient(150deg, rgba(213, 247, 230, 0.48) 0%, rgba(153, 228, 188, 0.42) 48%, rgba(200, 223, 120, 0.46) 100%);
+  --skin-mint-orb: radial-gradient(circle at 76% 74%, rgba(63, 209, 140, 0.28), transparent 60%), radial-gradient(circle at 18% 20%, rgba(245, 228, 124, 0.24), transparent 54%);
   --skin-mint-aura: rgba(153, 228, 188, 0.34);
-  --skin-mint-ink: #10241A;
-  --skin-mint-sub: #2F5C45;
+  --skin-mint-ink: #0E2419;
+  --skin-mint-sub: #28523D;
 
-  --skin-rose-bg: linear-gradient(150deg, #FFE0E8 0%, #FAB3C5 48%, #F2857D 100%);
-  --skin-rose-orb: radial-gradient(circle at 76% 74%, rgba(236, 110, 120, 0.45), transparent 60%), radial-gradient(circle at 18% 20%, rgba(253, 200, 150, 0.36), transparent 54%);
+  --skin-rose-bg: linear-gradient(150deg, rgba(255, 224, 232, 0.48) 0%, rgba(250, 179, 197, 0.42) 48%, rgba(242, 133, 125, 0.46) 100%);
+  --skin-rose-orb: radial-gradient(circle at 76% 74%, rgba(236, 110, 120, 0.28), transparent 60%), radial-gradient(circle at 18% 20%, rgba(253, 200, 150, 0.22), transparent 54%);
   --skin-rose-aura: rgba(242, 133, 125, 0.34);
-  --skin-rose-ink: #291318;
-  --skin-rose-sub: #6E3D47;
+  --skin-rose-ink: #291218;
+  --skin-rose-sub: #66343F;
 
-  --skin-violet-bg: linear-gradient(150deg, #E9E2FF 0%, #CAB7FF 48%, #91A5FB 100%);
-  --skin-violet-orb: radial-gradient(circle at 76% 74%, rgba(142, 121, 250, 0.44), transparent 60%), radial-gradient(circle at 18% 20%, rgba(242, 181, 220, 0.36), transparent 54%);
+  --skin-violet-bg: linear-gradient(150deg, rgba(233, 226, 255, 0.48) 0%, rgba(202, 183, 255, 0.42) 48%, rgba(145, 165, 251, 0.46) 100%);
+  --skin-violet-orb: radial-gradient(circle at 76% 74%, rgba(142, 121, 250, 0.28), transparent 60%), radial-gradient(circle at 18% 20%, rgba(242, 181, 220, 0.22), transparent 54%);
   --skin-violet-aura: rgba(145, 165, 251, 0.34);
-  --skin-violet-ink: #19132B;
-  --skin-violet-sub: #4B3E70;
+  --skin-violet-ink: #18112B;
+  --skin-violet-sub: #433569;
 
-  --skin-amber-bg: linear-gradient(150deg, #FFE5CF 0%, #FCC094 48%, #F29463 100%);
-  --skin-amber-orb: radial-gradient(circle at 76% 74%, rgba(242, 148, 99, 0.44), transparent 60%), radial-gradient(circle at 18% 20%, rgba(178, 224, 240, 0.34), transparent 54%);
-  --skin-amber-aura: rgba(242, 148, 99, 0.34);
-  --skin-amber-ink: #261810;
-  --skin-amber-sub: #664026;
+  --skin-amber-bg: linear-gradient(150deg, rgba(255, 229, 207, 0.48) 0%, rgba(252, 192, 148, 0.42) 48%, rgba(243, 144, 98, 0.46) 100%);
+  --skin-amber-orb: radial-gradient(circle at 76% 74%, rgba(240, 125, 75, 0.28), transparent 60%), radial-gradient(circle at 18% 20%, rgba(168, 220, 242, 0.22), transparent 54%);
+  --skin-amber-aura: rgba(243, 144, 98, 0.34);
+  --skin-amber-ink: #26160D;
+  --skin-amber-sub: #613924;
 }
 
 /* ==================== Dark Mode: Smoked Obsidian Studio ==================== */
