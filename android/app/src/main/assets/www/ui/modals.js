@@ -933,6 +933,7 @@
       return raw ? String(raw).slice(5, 16).replace('T', ' ') : '';
     };
     const lastSyncLabel = formatLocalStamp(s.lastSyncAt);
+    const syncWarning = blocked || cooling || /同步失败|登录态已失效|尚未返回/.test(s.lastSyncSummary || '');
     const bgLastLabel = formatLocalStamp(bgLast);
 
     presentModal(`
@@ -949,7 +950,7 @@
               <span class="group-title">学习通直连同步（只读）</span>
               <span class="tag ${cooling ? 'warn' : (blocked ? 'danger' : (connected ? 'teal' : ''))}">${cooling ? '限流冷静中' : (blocked ? '需安全验证' : (connected ? '已连接' : '未连接'))}</span>
             </div>
-            ${s.lastSyncSummary ? `<div id="set-cx-status-box" class="status-box ${(blocked || cooling) ? 'warn clickable' : 'ok'}">${esc(s.lastSyncSummary)}${lastSyncLabel ? ' · ' + esc(lastSyncLabel) : ''}</div>` : ''}
+            ${s.lastSyncSummary ? `<div id="set-cx-status-box" class="status-box ${syncWarning ? (blocked && !cooling ? 'warn clickable' : 'warn') : 'ok'}">${esc(s.lastSyncSummary)}${lastSyncLabel ? ' · ' + esc(lastSyncLabel) : ''}</div>` : ''}
             ${bgLastLabel ? `<div class="setting-desc">后台最近巡检：${esc(bgLastLabel)}</div>` : ''}
 
             ${connected ? `
@@ -1078,7 +1079,7 @@
           <div class="group-card">
             <div class="setting-row">
               <span class="group-title">隐私合规与关于</span>
-              <span class="setting-desc">v5.0.1 Liquid Glass</span>
+              <span class="setting-desc">v5.0.4 Liquid Glass</span>
             </div>
             <div class="grid-2">
               <button class="btn sm ghost" id="btn-set-privacy">《隐私政策》</button>

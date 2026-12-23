@@ -385,6 +385,45 @@ public class ChaoxingCookieJar {
     }
 
     /**
+     * Non-destructive cookie sync into WebView CookieManager (NEVER wipes existing WAF cookies like acw_tc / acw_sc__v2).
+     * Ensures QR / Password / SMS logins or cold restarts have valid auth cookies in Chromium WebView.
+     */
+    public synchronized void pushToWebView(CookieManager cm) {
+        if (cm == null) return;
+        ensureLegacyMigration();
+        pruneExpiredLocked();
+        if (cookies.isEmpty()) return;
+        cm.setAcceptCookie(true);
+        for (CookieRecord c : cookies) {
+            if (c.name.isEmpty() || c.value.isEmpty() || !isTrustedHost(c.domain)) continue;
+            String parent = parentDomainForHost(c.domain);
+            boolean keepHostScoped = isHostScopedCookie(c.name) || (c.hostOnly && !c.domain.equals(parent));
+            if (keepHostScoped) {
+                String target = "https://" + c.domain + "/";
+                String header = c.name + "=" + c.value + "; Path=" + c.path + (c.secure ? "; Secure" : "");
+                cm.setCookie(target, header);
+            } else {
+                String target = "https://" + parent + "/";
+                String header = c.name + "=" + c.value + "; Domain=." + parent + "; Path=/" + (c.secure ? "; Secure" : "");
+                cm.setCookie(target, header);
+            }
+        }
+        cm.flush();
+    }
+
+    public synchronized void syncMissingToWebView(CookieManager cm) {
+        if (cm == null || !hasAuthCookies()) return;
+        String[] checkUrls = new String[]{"https://i.chaoxing.com/base", "https://i.xuexitong.com/base"};
+        for (String u : checkUrls) {
+            String raw = cm.getCookie(u);
+            if (raw != null && (raw.contains("UID=") || raw.contains("_uid=") || raw.contains("vc3=") || raw.contains("uf="))) {
+                return;
+            }
+        }
+        pushToWebView(cm);
+    }
+
+    /**
      * Exact port of HarmonyOS Index.ets collectWebCookies() + ChaoxingService.adoptBrowserCookies():
      * Reads all Chaoxing/Xuexitong cookies from WebView CookieManager (including the exact verified URL),
      * preserves host-scoped cookies on their exact host and shared auth/clearance cookies on parent domain,

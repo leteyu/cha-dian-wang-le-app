@@ -650,7 +650,7 @@
         this.lastBlockedUrl = finalUrl;
         throw new Error(`学习通拒绝请求（HTTP ${code}），请先在官方页面完成安全验证。`);
       }
-      const bodyText = binary ? '' : String(res.body || '');
+      const bodyText = binary ? '' : String(res.body != null ? res.body : (res.bodyText || ''));
       if (!binary && this.looksLikeSecurityBlock(bodyText)) {
         this.lastBlockedUrl = finalUrl;
         throw new Error('学习通要求安全验证或限制访问，已停止自动请求。请在学习通官方页面完成验证。');
@@ -869,6 +869,7 @@
           const portalPage = await this.getText(this.portalBase, target);
           if (this.looksLikeLoginPage(portalPage)) throw new Error('扫码已确认，但门户没有建立有效登录态。请重新扫码。');
           this.connected = true;
+          if (Bridge && Bridge.syncJarToWebView) Bridge.syncJarToWebView();
           this.qrUuid = '';
           this.qrEnc = '';
           return { state: 'confirmed', message: '学习通账号已连接，将读取当前账号可见的全部课程和任务。' };
@@ -950,6 +951,7 @@
               const portalPage = await this.getText(this.portalBase, target);
               if (this.looksLikeLoginPage(portalPage)) throw new Error('学习通已接受登录请求，但门户没有建立有效登录态，请改用官方登录页。');
               this.connected = true;
+              if (Bridge && Bridge.syncJarToWebView) Bridge.syncJarToWebView();
               this.qrOrigin = origin;
               return '学习通账号已连接，将读取当前账号可见的全部课程和任务。';
             }
@@ -1076,6 +1078,7 @@
           throw new Error('学习通已接受登录请求，但门户没有建立有效登录态，请改用官方登录页。');
         }
         this.connected = true;
+        if (Bridge && Bridge.syncJarToWebView) Bridge.syncJarToWebView();
         this.qrOrigin = origin;
         return '学习通账号已连接，将读取当前账号可见的全部课程和任务。';
       } finally {

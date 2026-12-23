@@ -132,6 +132,14 @@ public class NativeBridge {
     }
 
     @JavascriptInterface
+    public void syncJarToWebView() {
+        try {
+            ChaoxingCookieJar.getInstance(activity).pushToWebView(CookieManager.getInstance());
+        } catch (Exception ignored) {
+        }
+    }
+
+    @JavascriptInterface
     public void openChaoxingOverlay(String url, String title, String mode) {
         activity.openChaoxingOverlay(url, title, mode);
     }

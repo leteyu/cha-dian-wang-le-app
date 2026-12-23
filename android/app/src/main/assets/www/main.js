@@ -141,6 +141,12 @@
       } else if (blocked) {
         subEl.textContent = '学习通需安全验证 · 点此处理';
         subEl.classList.add('warn');
+      } else if (!connected && /登录态已失效/.test(state.settings.lastSyncSummary || '')) {
+        subEl.textContent = '学习通登录已失效 · 点此重新连接';
+        subEl.classList.add('warn');
+      } else if (connected && /^同步失败/.test(state.settings.lastSyncSummary || '')) {
+        subEl.textContent = '课程同步失败 · 点此查看原因';
+        subEl.classList.add('warn');
       } else if (connected) {
         const hhmm = formatLocalHHMM(state.settings.lastSyncAt);
         subEl.textContent = hhmm ? `已连学习通 · ${hhmm} 同步` : '已连学习通 · 点右上角同步';
@@ -321,7 +327,9 @@
           + ((res.notices || []).length > 0 ? `，收件箱 ${res.notices.length} 条` : '')
           + (errCount > 0 ? `，${errCount} 项局部异常` : ''));
       state.settings.lastSyncAt = new Date().toISOString();
-      state.settings.lastSyncSummary = summary;
+      state.settings.lastSyncSummary = res.blocked && !inCooldown && res.courseCount === 0
+        ? '课程列表尚未返回，请先完成学习通安全验证。已保留本机任务。'
+        : summary;
       Store.commit();
 
       if (!silent) {

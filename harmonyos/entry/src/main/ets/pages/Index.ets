@@ -1459,7 +1459,14 @@ struct Index {
       host === 'xuexitong.com' || host.endsWith('.xuexitong.com');
   }
 
-  /** 把当前内存会话 Cookie 注入系统 WebView，使官方验证页复用同一会话（否则只会看到登录页）。 */
+  private isHostScopedCookieName(name: string): boolean {
+    const n: string = name.trim().toLowerCase();
+    return n === 'jsessionid' || n === 'route' || n === 'k8s' || n === 'serverid' ||
+      n === 'session' || n === 'acw_tc' || n === 'acw_sc__v2' || n === 'acw_sc__v3' ||
+      n.startsWith('jsessionid');
+  }
+
+  /** 把当前内存会话 Cookie 非破坏性地注入系统 WebView（不清空现有 WAF Cookie，且按 host 隔离路由/反爬 Cookie）。 */
   private seedWebViewCookies(): void {
     if (this.chaoxingService === undefined) {
       return;
@@ -1470,21 +1477,42 @@ struct Index {
       if (domain.length === 0 || cookie.name.length === 0 || cookie.value.length === 0) {
         continue;
       }
-      const hosts: string[] = domain.endsWith('xuexitong.com')
-        ? ['mooc1.xuexitong.com', 'mooc2-ans.xuexitong.com', 'i.xuexitong.com', 'passport2.xuexitong.com',
-          'notice.xuexitong.com', 'mobilelearn.xuexitong.com', 'xuexitong.com']
-        : ['mooc1.chaoxing.com', 'mooc1-1.chaoxing.com', 'mooc1-2.chaoxing.com', 'mooc2-ans.chaoxing.com',
-          'mooc1-api.chaoxing.com', 'passport2.chaoxing.com', 'notice.chaoxing.com',
-          'mobilelearn.chaoxing.com', 'i.chaoxing.com', 'chaoxing.com'];
+      const parent: string = domain.endsWith('xuexitong.com') ? 'xuexitong.com' : 'chaoxing.com';
+      const hostScoped: boolean = this.isHostScopedCookieName(cookie.name) && domain !== parent;
+      const hosts: string[] = hostScoped
+        ? [domain]
+        : (domain.endsWith('xuexitong.com')
+          ? ['mooc1.xuexitong.com', 'mooc2-ans.xuexitong.com', 'i.xuexitong.com', 'passport2.xuexitong.com',
+            'notice.xuexitong.com', 'mobilelearn.xuexitong.com', 'xuexitong.com']
+          : ['mooc1.chaoxing.com', 'mooc1-1.chaoxing.com', 'mooc1-2.chaoxing.com', 'mooc2-ans.chaoxing.com',
+            'mooc1-api.chaoxing.com', 'passport2.chaoxing.com', 'notice.chaoxing.com',
+            'mobilelearn.chaoxing.com', 'i.chaoxing.com', 'chaoxing.com']);
       const value: string = cookie.name + '=' + cookie.value + '; path=/; Secure';
       for (const host of hosts) {
         try {
           webview.WebCookieManager.configCookieSync('https://' + host + '/', value, false, true);
-        } catch (error) {
+        } catch (_error) {
           // 单个 Cookie 注入失败不影响其余条目。
         }
       }
     }
+  }
+
+  /** 扫码/密码/短信登录后若 WebCookieManager 尚未持有认证 Cookie，则非破坏性补种，保留已有 WAF Cookie。 */
+  private ensureWebViewAuthCookies(): void {
+    const checkUrls: string[] = ['https://i.chaoxing.com/base', 'https://i.xuexitong.com/base'];
+    for (const u of checkUrls) {
+      try {
+        const raw: string = webview.WebCookieManager.fetchCookieSync(u);
+        if (raw.length > 0 && (raw.indexOf('UID=') >= 0 || raw.indexOf('_uid=') >= 0 ||
+          raw.indexOf('vc3=') >= 0 || raw.indexOf('uf=') >= 0)) {
+          return;
+        }
+      } catch (_err) {
+        // Ignore
+      }
+    }
+    this.seedWebViewCookies();
   }
 
   /**
@@ -1878,9 +1906,15 @@ struct Index {
         return;
       }
       if (this.bgWebMode === 'POST_PREP') {
-        this.bgWebMode = '';
-        void this.runArkWebSameOriginPost();
-        return;
+        const targetHost: string = this.hostOfUrl(this.bgWebPostUrl);
+        const landedHost: string = this.hostOfUrl(finishedUrl);
+        if (targetHost.length > 0 && targetHost === landedHost) {
+          this.bgWebMode = '';
+          void this.runArkWebSameOriginPost();
+          return;
+        }
+        // Redirected off-origin (e.g. passport2 login or 9010 verify) — return landed page instead of CORS error
+        this.bgWebMode = 'GET';
       }
       if (this.bgWebMode !== 'GET') {
         return;
@@ -1925,6 +1959,7 @@ struct Index {
       }, 15000);
       try {
         webview.WebCookieManager.putAcceptCookieEnabled(true);
+        this.ensureWebViewAuthCookies();
       } catch (_err) {
         // Ignore
       }
@@ -2021,6 +2056,9 @@ struct Index {
             (result.skippedCourses > 0 ? `，跳过结课 ${result.skippedCourses} 门` : '') +
             (result.notices.length > 0 ? `，收件箱 ${result.notices.length} 条` : '') +
             (result.errors.length > 0 ? `，${result.errors.length} 项局部异常` : '')));
+      if (result.blocked && !inCooldown && !result.authExpired && result.courseCount === 0) {
+        settings.lastSyncSummary = '课程列表尚未返回，请先完成学习通安全验证。已保留本机任务。';
+      }
       this.applyState(merged.tasks, settings);
       const reminder: ReminderService | undefined = this.reminderService;
       if (reminder !== undefined && merged.newlyAdded.length > 0) {
@@ -3778,6 +3816,9 @@ struct Index {
           }
         })
         .onPageBegin(() => {
+          if (this.bgWebResolver !== undefined) {
+            this.bgWebStatus = 200;
+          }
           if (this.bgWebSettleTimer >= 0) {
             clearTimeout(this.bgWebSettleTimer);
             this.bgWebSettleTimer = -1;
@@ -3785,8 +3826,9 @@ struct Index {
         })
         .onHttpErrorReceive((event) => {
           if (this.bgWebResolver !== undefined && event !== undefined) {
+            const isMain: boolean = event.request !== undefined && event.request.isMainFrame();
             const code: number = event.response.getResponseCode();
-            if (code >= 400) {
+            if (isMain && code >= 400) {
               this.bgWebStatus = code;
             }
           }

@@ -11,8 +11,8 @@
 
 | 平台 | 版本 | 包名 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **Android** | `v5.0.3` (`503`) | `com.chadianwangle.app` | [加速下载（174 KB）](https://gh-proxy.com/https://github.com/leteyu/cha-dian-wang-le-app/releases/download/v5.0.3/chadianwangle-v5.0.3-signed.apk) · [GitHub 直链](https://github.com/leteyu/cha-dian-wang-le-app/releases/download/v5.0.3/chadianwangle-v5.0.3-signed.apk)（Android 8.0+，SHA-256 `5ea8bff8…c5b5`） |
-| **HarmonyOS NEXT** | `v3.4.3` (`3004003`) | `com.chadianwang.reminder` | 不分发预签名 HAP，拉取 [`harmonyos/`](./harmonyos) 用 DevEco Studio 自构（华为应用市场筹备上架中） |
+| **Android** | `v5.0.4` (`504`) | `com.chadianwangle.app` | [加速下载（174 KB）](https://gh-proxy.com/https://github.com/leteyu/cha-dian-wang-le-app/releases/download/v5.0.4/chadianwangle-v5.0.4-signed.apk) · [GitHub 直链](https://github.com/leteyu/cha-dian-wang-le-app/releases/download/v5.0.4/chadianwangle-v5.0.4-signed.apk)（Android 8.0+，SHA-256 `c4453618…1e7d`） |
+| **HarmonyOS NEXT** | `v3.4.4` (`3004004`) | `com.chadianwang.reminder` | 不分发预签名 HAP，拉取 [`harmonyos/`](./harmonyos) 用 DevEco Studio 自构（华为应用市场筹备上架中） |
 
 ## 技术方案与解决的问题
 
@@ -35,8 +35,8 @@
 
 ```text
 cha-dian-wang-le-app/
-├── android/      # Android v5.0.3（原生 Java + 离线 WebView，Android 8.0+）
-└── harmonyos/    # HarmonyOS NEXT v3.4.3（ArkTS / ArkUI，API 24+）
+├── android/      # Android v5.0.4（原生 Java + 离线 WebView，Android 8.0+）
+└── harmonyos/    # HarmonyOS NEXT v3.4.4（ArkTS / ArkUI，API 24+）
 ```
 
 ## 本地编译

@@ -420,6 +420,9 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
+                if (bgFetchActive && !cxOverlayOpen) {
+                    bgFetchStatus = 200;
+                }
                 if (bgFetchActive && bgFetchSettleRunnable != null) {
                     mainHandler.removeCallbacks(bgFetchSettleRunnable);
                     bgFetchSettleRunnable = null;
@@ -973,6 +976,12 @@ public class MainActivity extends Activity {
                 return;
             }
             String m = (method != null && !method.isEmpty()) ? method.toUpperCase() : "GET";
+            try {
+                ChaoxingCookieJar.getInstance(this).syncMissingToWebView(CookieManager.getInstance());
+            } catch (Exception ignored) {
+            }
+            cxWebView.onResume();
+            cxWebView.resumeTimers();
             bgFetchActive = true;
             bgFetchReqId = reqId != null ? reqId : "";
             bgFetchUrl = normalized;
@@ -1023,9 +1032,15 @@ public class MainActivity extends Activity {
             bgFetchSettleRunnable = null;
             if (!bgFetchActive || cxOverlayOpen || cxWebView == null) return;
             if ("POST_PREP".equals(bgFetchMode)) {
-                bgFetchMode = "POST_RUN";
-                executeBgSameOriginPost();
-                return;
+                String curUrl = cxWebView.getUrl();
+                String targetHost = Uri.parse(bgFetchUrl).getHost();
+                String curHost = (curUrl != null && curUrl.startsWith("https://")) ? Uri.parse(curUrl).getHost() : "";
+                if (targetHost != null && targetHost.equalsIgnoreCase(curHost)) {
+                    bgFetchMode = "POST_RUN";
+                    executeBgSameOriginPost();
+                    return;
+                }
+                bgFetchMode = "GET";
             }
             if (!"GET".equals(bgFetchMode)) return;
             final String activeReqId = bgFetchReqId;
@@ -1062,10 +1077,19 @@ public class MainActivity extends Activity {
 
     private void executeBgSameOriginPost() {
         if (!bgFetchActive || cxWebView == null) return;
+        String accept = "*/*";
+        try {
+            JSONObject hObj = new JSONObject(bgFetchHeadersJson);
+            String a = hObj.optString("Accept", "");
+            if (!a.isEmpty()) accept = a;
+        } catch (Exception ignored) {
+        }
         final String js = "(function(){var reqId=" + JSONObject.quote(bgFetchReqId) + ";"
                 + "var url=" + JSONObject.quote(bgFetchUrl) + ";"
                 + "var body=" + JSONObject.quote(bgFetchBody) + ";"
+                + "var accept=" + JSONObject.quote(accept) + ";"
                 + "fetch(url,{method:'POST',credentials:'include',headers:{"
+                + "'Accept':accept,"
                 + "'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8',"
                 + "'X-Requested-With':'XMLHttpRequest'"
                 + "},body:body}).then(function(r){"
@@ -1102,6 +1126,7 @@ public class MainActivity extends Activity {
             out.put("status", status);
             out.put("finalUrl", finalUrl != null ? finalUrl : "");
             out.put("contentType", contentType != null ? contentType : "");
+            out.put("body", bodyText != null ? bodyText : "");
             out.put("bodyText", bodyText != null ? bodyText : "");
             if (!ok) {
                 out.put("error", (errorMsg != null && !errorMsg.isEmpty()) ? errorMsg : "请求失败");
@@ -1355,6 +1380,15 @@ public class MainActivity extends Activity {
             });
         } else {
             super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (cxWebView != null) {
+            cxWebView.onResume();
+            cxWebView.resumeTimers();
         }
     }
 
