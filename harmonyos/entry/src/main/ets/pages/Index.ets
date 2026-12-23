@@ -3157,7 +3157,7 @@ struct Index {
           Image($r('app.media.ic_sync'))
             .width(17)
             .height(17)
-            .fillColor(this.chaoxingBusy ? Palette.teal : Palette.textPrimary)
+            .fillColor(Palette.textPrimary)
             .rotate({ angle: this.chaoxingBusy ? this.syncSpinAngle : 0 })
             .onAppear(() => {
               if (this.chaoxingBusy) {
@@ -3184,9 +3184,9 @@ struct Index {
           Progress({ value: Math.max(8, this.syncProgressPct), total: 100, type: ProgressType.Ring })
             .width(40)
             .height(40)
-            .color(Palette.teal)
+            .color(Palette.textPrimary)
             .backgroundColor(Palette.glassBorderStrong)
-            .style({ strokeWidth: 2.6, shadow: false })
+            .style({ strokeWidth: 2.4, shadow: false })
             .hitTestBehavior(HitTestMode.None)
         } else {
           Row()
