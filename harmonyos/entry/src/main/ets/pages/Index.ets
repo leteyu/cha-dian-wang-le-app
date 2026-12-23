@@ -122,6 +122,7 @@ struct Index {
   @State private showQrPanel: boolean = false;
   @State private qrPixelMap: image.PixelMap | undefined = undefined;
   @State private chaoxingBusy: boolean = false;
+  @State private syncProgressText: string = '';
   @State private chaoxingStatus: string = '未连接';
   @State private chaoxingMessage: string = '手机直接连接学习通 HTTPS，不需要自建服务器。';
   @State private showPwdPanel: boolean = false;
@@ -1156,6 +1157,7 @@ struct Index {
       this.toast(message.length > 48 ? message.substring(0, 48) + '…' : message);
     } finally {
       this.chaoxingBusy = false;
+      this.syncProgressText = '';
     }
   }
 
@@ -1807,6 +1809,7 @@ struct Index {
         this.qrPixelMap = undefined;
         void this.persistSessionForBackground();
         this.startForegroundAutoSync();
+        this.seedWebViewCookies();
         this.toast('学习通连接成功');
         if (this.state.settings.autoSyncEnabled) {
           void this.syncChaoxingTasks(true);
@@ -1847,6 +1850,13 @@ struct Index {
       clearTimeout(this.bgWebSettleTimer);
       this.bgWebSettleTimer = -1;
     }
+    if (res !== undefined && res.ok) {
+      try {
+        webview.WebCookieManager.saveCookieAsync();
+      } catch (_err) {
+        // Ignore
+      }
+    }
     if (resolver !== undefined) {
       resolver(res);
     }
@@ -1858,7 +1868,7 @@ struct Index {
     }
     const targetUrl: string = this.bgWebPostUrl;
     const body: string = this.bgWebPostBody;
-    const kickoffJs: string = `(function(){window.__cdwlPost=null;fetch(${JSON.stringify(targetUrl)},{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:${JSON.stringify(body)}}).then(function(r){var s=r.status,u=r.url||${JSON.stringify(targetUrl)};return r.text().then(function(t){window.__cdwlPost=JSON.stringify({ok:true,status:s,url:u,body:t});});}).catch(function(e){window.__cdwlPost=JSON.stringify({ok:false,status:0,url:${JSON.stringify(targetUrl)},body:'',err:String(e)});});return '1';})()`;
+    const kickoffJs: string = `(function(){window.__cdwlPost=null;fetch(${JSON.stringify(targetUrl)},{method:'POST',credentials:'include',headers:{'Accept':'application/json, text/plain, */*','Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:${JSON.stringify(body)}}).then(function(r){var s=r.status,u=r.url||${JSON.stringify(targetUrl)};return r.text().then(function(t){window.__cdwlPost=JSON.stringify({ok:true,status:s,url:u,body:t});});}).catch(function(e){window.__cdwlPost=JSON.stringify({ok:false,status:0,url:${JSON.stringify(targetUrl)},body:'',err:String(e)});});return '1';})()`;
     try {
       await this.bgWebController.runJavaScript(kickoffJs);
     } catch (_err) {
@@ -2008,6 +2018,7 @@ struct Index {
       return;
     }
     this.chaoxingBusy = true;
+    this.syncProgressText = silent ? '静默同步学习通中…' : '正在连接学习通…';
     this.chaoxingStatus = silent ? '静默同步中' : '正在同步';
     if (!silent) {
       this.lastManualChaoxingSyncAt = Date.now();
@@ -2025,13 +2036,15 @@ struct Index {
       this.chaoxingService.setWebTransport((url: string, method: string, body: string, referer: string) =>
         this.runArkWebFetch(url, method, body, referer));
       // Account-wide sync: read every course visible to the authenticated account.
-      let result: ChaoxingSyncResult = await this.chaoxingService.syncTasks(0, this.state.chaoxingRest, !silent);
+      let result: ChaoxingSyncResult = await this.chaoxingService.syncTasks(
+        0, this.state.chaoxingRest, !silent, (msg: string) => { this.syncProgressText = msg; });
       // 若 HTTP 罐子报鉴权失效，先从 WebView Cookie 罐回捞一次并重试（对齐双罐同步策略），避免误判掉线。
       if (result.authExpired) {
         try {
           const webEntries: BrowserCookieEntry[] = await this.collectWebCookies();
           if (webEntries.length > 0 && await this.chaoxingService.adoptBrowserCookies(webEntries)) {
-            result = await this.chaoxingService.syncTasks(0, this.state.chaoxingRest, !silent);
+            result = await this.chaoxingService.syncTasks(
+              0, this.state.chaoxingRest, !silent, (msg: string) => { this.syncProgressText = msg; });
           }
         } catch (recoverError) {
           hilog.warn(0x0000, 'ChadianLocal', 'webview cookie recovery failed: %{public}s', JSON.stringify(recoverError));
@@ -2095,6 +2108,7 @@ struct Index {
       this.applyState(this.state.tasks, settings, false);
     } finally {
       this.chaoxingBusy = false;
+      this.syncProgressText = '';
     }
   }
 
@@ -3093,11 +3107,12 @@ struct Index {
         } else if (this.chaoxingBusy || this.chaoxingStatus === '平台限制访问' ||
           this.chaoxingStatus === '连接失败' || this.chaoxingStatus === '需要重新登录' ||
           this.chaoxingStatus === '同步失败') {
-          Text(this.chaoxingBusy ? '正在同步学习通…' : this.statusPillLabel())
+          Text(this.chaoxingBusy ? (this.syncProgressText.length > 0 ? this.syncProgressText : '正在同步学习通…') : this.statusPillLabel())
             .fontSize(10.5)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.chaoxingBusy ? Palette.textMuted : this.statusPillDotColor())
+            .fontColor(this.chaoxingBusy ? Palette.teal : this.statusPillDotColor())
             .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
         } else if (this.quickFilter !== 'all' && !(this.activeView === 0 && this.cardExpanded)) {
           Text(`状态 · ${this.quickFilterTitle()}`)
             .fontSize(10.5)
@@ -3807,6 +3822,7 @@ struct Index {
         .hitTestBehavior(HitTestMode.None)
         .javaScriptAccess(true)
         .domStorageAccess(true)
+        .mixedMode(MixedMode.All)
         .onControllerAttached(() => {
           try {
             this.bgWebController.setCustomUserAgent(chaoxingUserAgent());

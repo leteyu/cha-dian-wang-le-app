@@ -193,24 +193,50 @@ export class ReminderService {
     }
   }
 
-  private async scheduleDaily(settings: AppSettings): Promise<boolean> {
+  private buildWantAgent(): reminderAgentManager.WantAgent {
+    return {
+      pkgName: this.context.abilityInfo.bundleName,
+      abilityName: this.context.abilityInfo.name
+    };
+  }
+
+  private async scheduleDaily(tasks: TaskItem[], settings: AppSettings): Promise<boolean> {
     const minutes: number = timeStringToMinutes(settings.dailyReminderTime);
+    const now: number = Date.now();
+    let todo: number = 0;
+    let overdue: number = 0;
+    for (const task of tasks) {
+      if (task.done || task.progress >= 100) {
+        continue;
+      }
+      todo += 1;
+      const due: number = parseDueMs(task.dueAt);
+      if (Number.isFinite(due) && due < now) {
+        overdue += 1;
+      }
+    }
+    const title: string = overdue > 0
+      ? `差点忘了 · 有 ${overdue} 项任务已逾期`
+      : (todo > 0 ? `差点忘了 · 今日还有 ${todo} 项待办` : '差点忘了 · 检查今天的学习任务');
     const request: reminderAgentManager.ReminderRequestAlarm = {
       reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_ALARM,
       hour: Math.floor(minutes / 60),
       minute: minutes % 60,
       daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
-      title: '差点忘了：检查今天的学习任务',
-      content: '花几分钟看看未完成事项，别错过截止时间。',
-      notificationId: DAILY_NOTIFICATION_ID
+      title: title,
+      content: '打开卡包查看待办，快速推进今天的作业与考试安排。',
+      notificationId: DAILY_NOTIFICATION_ID,
+      wantAgent: this.buildWantAgent()
     };
     return await this.publish(request);
   }
 
   private async scheduleDeadlines(tasks: TaskItem[], settings: AppSettings, budget: number): Promise<void> {
-    const leadMs: number = Math.max(1, settings.reminderLeadMinutes) * 60000;
-    const eligible: TaskItem[] = filterTasks(tasks, 'all', '', 'all', Date.now(), settings);
-    const pending: TaskItem[] = pendingSorted(eligible);
+    const leadMinutes: number = Math.max(1, Math.min(10080, Math.round(settings.reminderLeadMinutes || 60)));
+    const leadMs: number = leadMinutes * 60000;
+    const now: number = Date.now();
+    const eligible: TaskItem[] = filterTasks(tasks, 'all', '', 'all', now, settings);
+    const pending: TaskItem[] = pendingSorted(eligible).filter((t: TaskItem) => !t.done && t.progress < 100);
     // Exams are reminders for the start of the sitting, not its end time.
     const reminderTime = (task: TaskItem): number => {
       if (task.type === '考试' && task.startAt.length > 0) {
@@ -221,33 +247,41 @@ export class ReminderService {
       }
       return parseDueMs(task.dueAt);
     };
-    pending.sort((left: TaskItem, right: TaskItem): number => reminderTime(left) - reminderTime(right));
+    pending.sort((left: TaskItem, right: TaskItem): number => {
+      const diff: number = reminderTime(left) - reminderTime(right);
+      return diff !== 0 ? diff : left.id.localeCompare(right.id);
+    });
+    const maxAlarms: number = Math.min(budget, 16);
     let scheduled: number = 0;
     for (const task of pending) {
-      if (scheduled >= budget) {
+      if (scheduled >= maxAlarms) {
         break;
       }
       const due: number = reminderTime(task);
-      if (!Number.isFinite(due)) {
+      if (!Number.isFinite(due) || due <= now) {
         continue;
       }
-      let trigger: number = due - leadMs;
-      if (trigger - Date.now() < 5000) {
-        // 提前量已过：回退为在任务时刻本身提醒（仍需在未来），避免任务永远无提醒。
-        trigger = due;
+      const trigger: number = due - leadMs;
+      // Align with Android ReminderScheduler / DeadlinePlan: skip tasks already inside lead window (no stale/duplicate alarm spam)
+      if (trigger <= now + 15000) {
+        continue;
       }
-      const seconds: number = Math.floor((trigger - Date.now()) / 1000);
-      if (seconds < 5) {
+      const seconds: number = Math.floor((trigger - now) / 1000);
+      if (seconds < 15) {
         continue;
       }
       const safeTitle: string = task.title.length > 80 ? task.title.substring(0, 80) : task.title;
+      const typePrefix: string = task.type.length > 0 ? `[${task.type}] ` : '';
+      const coursePrefix: string = task.course.length > 0 ? `${task.course} · ` : '';
+      const actionWord: string = task.type === '考试' ? '开始' : '截止';
       const request: reminderAgentManager.ReminderRequestTimer = {
         reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_TIMER,
         triggerTimeInSeconds: seconds,
-        title: `差点忘了：${safeTitle}`,
-        content: task.type === '考试' ? `${safeTitle} 即将开始，请提前做好准备。` : `${safeTitle} 即将截止，请及时完成。`,
+        title: `${typePrefix}${safeTitle}`,
+        content: `${coursePrefix}将在约 ${leadMinutes} 分钟后${actionWord}`,
         expiredContent: '该学习任务的提醒已过期。',
-        notificationId: this.nextNotificationId()
+        notificationId: this.nextNotificationId(),
+        wantAgent: this.buildWantAgent()
       };
       const published: boolean = await this.publish(request);
       if (published) {
@@ -270,6 +304,10 @@ export class ReminderService {
       } catch (error) {
         hilog.warn(DOMAIN, TAG, 'cancel all reminders failed: %{public}s', JSON.stringify(error));
       }
+      // Align with Android ReminderScheduler: NEVER register system reminders before privacy consent
+      if (settings.privacyAcceptedVersion.trim().length === 0) {
+        return false;
+      }
       const wantsDaily: boolean = settings.dailyReminderEnabled;
       const wantsDeadline: boolean = settings.deadlineReminderEnabled;
       if (!wantsDaily && !wantsDeadline) {
@@ -279,15 +317,13 @@ export class ReminderService {
       if (!enabled) {
         return false;
       }
-      // 系统单应用提醒上限为 30 条（每日提醒占 1 条），先预留再分配截止提醒预算。
-      let budget: number = 29;
+      // 系统单应用提醒上限为 30 条（每日提醒占 1 条），对齐 Android 最多保留最近 16 条截止前提醒。
+      let budget: number = 16;
       if (wantsDaily) {
-        const dailyOk: boolean = await this.scheduleDaily(settings);
+        const dailyOk: boolean = await this.scheduleDaily(tasks, settings);
         if (!dailyOk) {
-          // 每日提醒都发布失败，说明配额未释放或已被占满，截止提醒不再尝试。
           return true;
         }
-        budget = 29;
       }
       if (wantsDeadline) {
         await this.scheduleDeadlines(tasks, settings, budget);

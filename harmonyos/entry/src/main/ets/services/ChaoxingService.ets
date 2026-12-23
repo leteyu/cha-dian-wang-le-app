@@ -2780,7 +2780,12 @@ export class ChaoxingService {
    *    由界面保留旧数据并提示“去完成安全验证”，不再出现“一条都没读到”的空手而归。
    */
   async syncTasks(maxDurationMs: number = 0, prevRest?: Record<string, ChaoxingRestRecord>,
-    forceDeep: boolean = true): Promise<ChaoxingSyncResult> {
+    forceDeep: boolean = true, onProgress?: (msg: string) => void): Promise<ChaoxingSyncResult> {
+    const notify = (msg: string): void => {
+      if (onProgress !== undefined) {
+        onProgress(msg);
+      }
+    };
     if (!this.connected) {
       throw new Error('请先连接学习通账号。');
     }
@@ -2827,6 +2832,7 @@ export class ChaoxingService {
     };
 
     try {
+      notify('正在读取课程列表…');
       try {
         courses = await this.fetchCourses();
       } catch (error) {
@@ -2851,6 +2857,7 @@ export class ChaoxingService {
 
       // Option B: Aggregate-first order (account exams + inbox notices BEFORE per-course scanning)
       if (!blocked && !authExpired && (maxDurationMs <= 0 || Date.now() - syncStartedAt < maxDurationMs)) {
+        notify('正在汇总考试列表…');
         try {
           const exams: TaskItem[] = await this.fetchExams();
           for (const exam of exams) {
@@ -2871,6 +2878,7 @@ export class ChaoxingService {
       }
 
       if (!blocked && !authExpired) {
+        notify('正在读取收件箱通知…');
         try {
           notices = await this.fetchNotices();
         } catch (error) {
@@ -2902,6 +2910,7 @@ export class ChaoxingService {
           skippedCourses += 1;
           continue;
         }
+        notify(`正在同步 (${index + 1}/${courses.length}) ${course.name}`);
 
         if (tier === 'act') {
           let activityOk: boolean = true;
@@ -3086,6 +3095,7 @@ export class ChaoxingService {
         appendTask(item);
       }
       if (!blocked && !authExpired && forceDeep) {
+        notify('正在核对任务状态与成绩…');
         const enrichDeadline: number = maxDurationMs > 0 ? syncStartedAt + maxDurationMs : 0;
         try {
           await this.enrichLinkedTasks(allTasks, enrichDeadline);
