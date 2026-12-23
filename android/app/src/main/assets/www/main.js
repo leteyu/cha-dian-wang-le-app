@@ -21,9 +21,25 @@
   let activeTab = 0; // 0 = deck, 1 = list
   let syncing = false;
   let syncStatusText = '';
+  let syncProgressPct = 0;
   let fgAutoSyncTimer = null;
   let postVerifyTimer = null;
   let lastManualSyncAt = 0;
+
+  function computeSyncProgressPct(msg) {
+    const s = String(msg || '');
+    if (s.includes('课程列表')) return 15;
+    if (s.includes('汇总考试')) return 28;
+    if (s.includes('收件箱')) return 40;
+    if (s.includes('核对任务')) return 95;
+    const m = s.match(/\((\d+)\/(\d+)\)/);
+    if (m) {
+      const cur = Number(m[1]);
+      const total = Math.max(1, Number(m[2]));
+      return Math.min(92, 40 + Math.round((cur / total) * 52));
+    }
+    return syncProgressPct || 8;
+  }
 
   function clearPostVerifyTimer() {
     if (postVerifyTimer) {
@@ -90,6 +106,12 @@
     if (syncBtn) {
       syncBtn.classList.toggle('spinning', syncing);
       syncBtn.classList.toggle('detail-hidden', detailOpen);
+      const ringFill = document.getElementById('sync-ring-fill');
+      if (ringFill) {
+        const pct = Math.max(8, Math.min(100, syncProgressPct || 8));
+        const circ = 116.87;
+        ringFill.setAttribute('stroke-dashoffset', (circ * (1 - pct / 100)).toFixed(2));
+      }
     }
 
     const statusDot = document.getElementById('cx-status-dot');
@@ -131,9 +153,6 @@
       subEl.classList.remove('ok', 'warn');
       if (detailOpen) {
         subEl.textContent = '向下轻拉卡片即可返回卡包';
-      } else if (syncing && syncStatusText) {
-        subEl.textContent = syncStatusText;
-        subEl.classList.add('ok');
       } else if (cooling) {
         const remMin = Math.max(1, Math.ceil((cx.getBusyUntil() - Date.now()) / 60000));
         subEl.textContent = `学习通限流冷静中 · 约 ${remMin} 分钟后再试`;
@@ -267,12 +286,14 @@
     syncing = true;
     if (!silent) lastManualSyncAt = Date.now();
     syncStatusText = forceDeep ? '正在深度扫描全部课程…' : (silent ? '静默同步学习通中…' : '正在连接学习通…');
+    syncProgressPct = 8;
     renderTopBar();
 
     try {
       const state = Store.getState();
       let res = await cx.syncTasks(state.chaoxingRest || {}, !!forceDeep, (msg) => {
         syncStatusText = msg;
+        syncProgressPct = computeSyncProgressPct(msg);
         renderTopBar();
       });
 
@@ -284,6 +305,7 @@
           if (recovered) {
             res = await cx.syncTasks(state.chaoxingRest || {}, !!forceDeep, (msg) => {
               syncStatusText = msg;
+              syncProgressPct = computeSyncProgressPct(msg);
               renderTopBar();
             });
           }
@@ -352,6 +374,7 @@
     } finally {
       syncing = false;
       syncStatusText = '';
+      syncProgressPct = 0;
       renderTopBar();
     }
   }
@@ -371,9 +394,19 @@
     });
   }
 
+  function navigateHomeAfterLogin() {
+    if (Modals && Modals.closeModal) Modals.closeModal();
+    if (DeckView && DeckView.isDetailOpen && DeckView.isDetailOpen() && DeckView.closeDetail) {
+      DeckView.closeDetail();
+    }
+    setTab(0);
+    renderTopBar();
+    setTimeout(() => runChaoxingSync(false, false), 150);
+  }
+
   const sharedActions = {
     onSync: (deep) => runChaoxingSync(deep, false),
-    onConnected: () => runChaoxingSync(false, false),
+    onConnected: () => navigateHomeAfterLogin(),
     onOpenWebLogin: openChaoxingWebLogin,
     onOpenSecurityVerify: openSecurityVerify,
     onExportCalendar: exportTaskToCalendar,
@@ -424,8 +457,7 @@
     if (mode === 'login') {
       Store.commit();
       Store.showToast('学习通连接成功，开始同步课程…', false);
-      renderTopBar();
-      runChaoxingSync(false, false);
+      navigateHomeAfterLogin();
     }
   };
 
@@ -524,6 +556,11 @@
       if (DeckView.isDetailOpen()) return;
       if (Bridge && Bridge.hapticTick) Bridge.hapticTick();
       if (!cx) return;
+      if (syncing || cx.isBusy()) {
+        const tip = syncStatusText || '正在同步学习通…';
+        Store.showToast(syncProgressPct > 0 ? `${tip} (${syncProgressPct}%)` : tip, false);
+        return;
+      }
       if (cx.isBusyCoolingDown && cx.isBusyCoolingDown()) {
         const remMin = Math.max(1, Math.ceil((cx.getBusyUntil() - Date.now()) / 60000));
         Store.showToast(`学习通限流冷静期中，请约 ${remMin} 分钟后再试`, false);
