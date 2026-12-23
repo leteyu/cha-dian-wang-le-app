@@ -2988,10 +2988,8 @@ struct Index {
     if (this.chaoxingBusy) {
       return '同步中';
     }
-    if (this.chaoxingStatus === '已连接') {
-      return '已连接';
-    }
-    if (this.chaoxingStatus === '平台限制访问') {
+    if (this.chaoxingStatus === '平台限制访问' ||
+      (this.chaoxingService !== undefined && this.chaoxingService.hasSecurityBlock())) {
       return '需验证';
     }
     if (this.chaoxingStatus === '正在连接' || this.chaoxingStatus === '等待扫码' || this.chaoxingStatus === '已扫码' ||
@@ -3001,14 +2999,15 @@ struct Index {
     if (this.chaoxingStatus === '连接失败' || this.chaoxingStatus === '需要重新登录' || this.chaoxingStatus === '同步失败') {
       return '重试连接';
     }
+    if (this.chaoxingService !== undefined && this.chaoxingService.isConnected()) {
+      return '已连接';
+    }
     return '未连接';
   }
 
   private statusPillDotColor(): Resource {
-    if (this.chaoxingStatus === '已连接') {
-      return Palette.teal;
-    }
-    if (this.chaoxingStatus === '平台限制访问') {
+    if (this.chaoxingStatus === '平台限制访问' ||
+      (this.chaoxingService !== undefined && this.chaoxingService.hasSecurityBlock())) {
       return Palette.orange;
     }
     if (this.chaoxingStatus === '连接失败' || this.chaoxingStatus === '需要重新登录' || this.chaoxingStatus === '同步失败') {
@@ -3017,6 +3016,9 @@ struct Index {
     if (this.chaoxingStatus === '正在连接' || this.chaoxingStatus === '等待扫码' || this.chaoxingStatus === '已扫码' ||
       this.chaoxingStatus === '正在登录') {
       return Palette.accent;
+    }
+    if (this.chaoxingService !== undefined && this.chaoxingService.isConnected()) {
+      return Palette.textPrimary;
     }
     return Palette.textMuted;
   }
@@ -3041,27 +3043,23 @@ struct Index {
     }
   }
 
-  /** 状态胶囊点击：同步中轻点展示当前阶段进度；未连接/失败时打开官方登录页；平台限制时直达官方验证页；已连接时立即同步。 */
+  /** 右上角同步按钮点击：正常登录状态下始终直接触发更新同步，不跳转登录页；需安全验证时进验证页；未登录时打开设置页。 */
   private handleStatusPillClick(): void {
     if (this.chaoxingBusy) {
       const tip: string = this.syncProgressText.length > 0 ? this.syncProgressText : '正在同步学习通…';
       this.toast(this.syncProgressPct > 0 ? `${tip} (${this.syncProgressPct}%)` : tip);
       return;
     }
-    if (this.chaoxingStatus === '已连接') {
-      void this.syncChaoxingTasks(false);
-      return;
-    }
-    if (this.chaoxingStatus === '平台限制访问') {
+    if (this.chaoxingStatus === '平台限制访问' ||
+      (this.chaoxingService !== undefined && this.chaoxingService.hasSecurityBlock())) {
       this.openSecurityVerifyPage();
       return;
     }
-    if (this.chaoxingStatus === '正在连接' || this.chaoxingStatus === '等待扫码' || this.chaoxingStatus === '已扫码' ||
-      this.chaoxingStatus === '正在登录') {
-      this.showSettingsSheet = true;
+    if (this.chaoxingService !== undefined && this.chaoxingService.isConnected()) {
+      void this.syncChaoxingTasks(false);
       return;
     }
-    void this.openWebLogin();
+    this.showSettingsSheet = true;
   }
 
   @Builder
