@@ -1271,12 +1271,11 @@ struct Index {
       this.showPwdPanel = false;
       this.chaoxingStatus = '已连接';
       this.chaoxingMessage = message;
+      this.seedWebViewCookies();
       void this.persistSessionForBackground();
       this.startForegroundAutoSync();
       this.toast('学习通连接成功');
-      if (this.state.settings.autoSyncEnabled) {
-        void this.syncChaoxingTasks(true);
-      }
+      this.navigateHomeAfterLogin();
     } catch (error) {
       const message: string = error instanceof Error ? error.message : '学习通登录失败';
       this.pwdError = message;
@@ -1326,12 +1325,11 @@ struct Index {
       this.showPwdPanel = false;
       this.chaoxingStatus = '已连接';
       this.chaoxingMessage = message;
+      this.seedWebViewCookies();
       void this.persistSessionForBackground();
       this.startForegroundAutoSync();
       this.toast('学习通连接成功');
-      if (this.state.settings.autoSyncEnabled) {
-        void this.syncChaoxingTasks(true);
-      }
+      this.navigateHomeAfterLogin();
     } catch (error) {
       const message: string = error instanceof Error ? error.message : '学习通登录失败';
       this.pwdError = message;
@@ -1782,9 +1780,7 @@ struct Index {
       void this.persistSessionForBackground();
       this.startForegroundAutoSync();
       this.toast('学习通连接成功');
-      if (this.state.settings.autoSyncEnabled) {
-        void this.syncChaoxingTasks(true);
-      }
+      this.navigateHomeAfterLogin();
     } catch (error) {
       const message: string = error instanceof Error ? error.message : '确认登录态失败';
       this.webLoginMessage = `确认登录态时出错：${message}。可点击右上角“我已登录”重试，或关闭后改用其他登录方式。`;
@@ -1813,9 +1809,7 @@ struct Index {
         this.startForegroundAutoSync();
         this.seedWebViewCookies();
         this.toast('学习通连接成功');
-        if (this.state.settings.autoSyncEnabled) {
-          void this.syncChaoxingTasks(true);
-        }
+        this.navigateHomeAfterLogin();
       } else if (result.state === 'cancelled' || result.state === 'expired') {
         this.stopQrPolling();
         this.chaoxingStatus = result.state === 'expired' ? '二维码已过期' : '扫码已取消';
@@ -1833,6 +1827,22 @@ struct Index {
     } finally {
       this.qrPollBusy = false;
     }
+  }
+
+  /** 登录成功后关闭所有登录/设置浮层并回到首页卡包，随即自动开始同步。 */
+  private navigateHomeAfterLogin(): void {
+    this.showWebLoginPanel = false;
+    this.showPwdPanel = false;
+    this.showQrPanel = false;
+    this.showSettingsSheet = false;
+    this.showQuickAddSheet = false;
+    this.activeView = 0;
+    this.cardExpanded = false;
+    setTimeout(() => {
+      if (this.chaoxingService !== undefined && this.chaoxingService.isConnected() && !this.chaoxingBusy) {
+        void this.syncChaoxingTasks(false);
+      }
+    }, 180);
   }
 
   private hostOfUrl(url: string): string {
