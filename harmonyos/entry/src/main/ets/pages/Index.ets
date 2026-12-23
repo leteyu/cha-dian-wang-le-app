@@ -123,6 +123,7 @@ struct Index {
   @State private qrPixelMap: image.PixelMap | undefined = undefined;
   @State private chaoxingBusy: boolean = false;
   @State private syncProgressText: string = '';
+  @State private syncProgressPct: number = 0;
   @State private chaoxingStatus: string = '未连接';
   @State private chaoxingMessage: string = '手机直接连接学习通 HTTPS，不需要自建服务器。';
   @State private showPwdPanel: boolean = false;
@@ -1158,6 +1159,7 @@ struct Index {
     } finally {
       this.chaoxingBusy = false;
       this.syncProgressText = '';
+      this.syncProgressPct = 0;
     }
   }
 
@@ -2019,6 +2021,7 @@ struct Index {
     }
     this.chaoxingBusy = true;
     this.syncProgressText = silent ? '静默同步学习通中…' : '正在连接学习通…';
+    this.syncProgressPct = 8;
     this.chaoxingStatus = silent ? '静默同步中' : '正在同步';
     if (!silent) {
       this.lastManualChaoxingSyncAt = Date.now();
@@ -2037,14 +2040,14 @@ struct Index {
         this.runArkWebFetch(url, method, body, referer));
       // Account-wide sync: read every course visible to the authenticated account.
       let result: ChaoxingSyncResult = await this.chaoxingService.syncTasks(
-        0, this.state.chaoxingRest, !silent, (msg: string) => { this.syncProgressText = msg; });
+        0, this.state.chaoxingRest, !silent, (msg: string) => { this.updateSyncProgress(msg); });
       // 若 HTTP 罐子报鉴权失效，先从 WebView Cookie 罐回捞一次并重试（对齐双罐同步策略），避免误判掉线。
       if (result.authExpired) {
         try {
           const webEntries: BrowserCookieEntry[] = await this.collectWebCookies();
           if (webEntries.length > 0 && await this.chaoxingService.adoptBrowserCookies(webEntries)) {
             result = await this.chaoxingService.syncTasks(
-              0, this.state.chaoxingRest, !silent, (msg: string) => { this.syncProgressText = msg; });
+              0, this.state.chaoxingRest, !silent, (msg: string) => { this.updateSyncProgress(msg); });
           }
         } catch (recoverError) {
           hilog.warn(0x0000, 'ChadianLocal', 'webview cookie recovery failed: %{public}s', JSON.stringify(recoverError));
@@ -2109,6 +2112,7 @@ struct Index {
     } finally {
       this.chaoxingBusy = false;
       this.syncProgressText = '';
+      this.syncProgressPct = 0;
     }
   }
 
@@ -3017,9 +3021,31 @@ struct Index {
     return Palette.textMuted;
   }
 
-  /** 状态胶囊点击：未连接/失败时一键打开官方登录页；平台限制时直达官方验证页；已连接时立即同步。 */
+  private updateSyncProgress(msg: string): void {
+    this.syncProgressText = msg;
+    if (msg.indexOf('课程列表') >= 0) {
+      this.syncProgressPct = 15;
+    } else if (msg.indexOf('汇总考试') >= 0) {
+      this.syncProgressPct = 28;
+    } else if (msg.indexOf('收件箱') >= 0) {
+      this.syncProgressPct = 40;
+    } else if (msg.indexOf('核对任务') >= 0) {
+      this.syncProgressPct = 95;
+    } else {
+      const m: RegExpMatchArray | null = msg.match(/\((\d+)\/(\d+)\)/);
+      if (m !== null) {
+        const cur: number = Number(m[1]);
+        const total: number = Math.max(1, Number(m[2]));
+        this.syncProgressPct = Math.min(92, 40 + Math.round((cur / total) * 52));
+      }
+    }
+  }
+
+  /** 状态胶囊点击：同步中轻点展示当前阶段进度；未连接/失败时打开官方登录页；平台限制时直达官方验证页；已连接时立即同步。 */
   private handleStatusPillClick(): void {
     if (this.chaoxingBusy) {
+      const tip: string = this.syncProgressText.length > 0 ? this.syncProgressText : '正在同步学习通…';
+      this.toast(this.syncProgressPct > 0 ? `${tip} (${this.syncProgressPct}%)` : tip);
       return;
     }
     if (this.chaoxingStatus === '已连接') {
@@ -3104,13 +3130,13 @@ struct Index {
             .fontWeight(FontWeight.Medium)
             .fontColor(Palette.textMuted)
             .maxLines(1)
-        } else if (this.chaoxingBusy || this.chaoxingStatus === '平台限制访问' ||
+        } else if (this.chaoxingStatus === '平台限制访问' ||
           this.chaoxingStatus === '连接失败' || this.chaoxingStatus === '需要重新登录' ||
           this.chaoxingStatus === '同步失败') {
-          Text(this.chaoxingBusy ? (this.syncProgressText.length > 0 ? this.syncProgressText : '正在同步学习通…') : this.statusPillLabel())
+          Text(this.statusPillLabel())
             .fontSize(10.5)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.chaoxingBusy ? Palette.teal : this.statusPillDotColor())
+            .fontColor(this.statusPillDotColor())
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         } else if (this.quickFilter !== 'all' && !(this.activeView === 0 && this.cardExpanded)) {
@@ -3125,13 +3151,13 @@ struct Index {
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Center)
 
-      // Right circular Liquid Glass orb: Chaoxing Quick Sync & Connection Status
+      // Right circular Liquid Glass orb: Chaoxing Quick Sync & Progress Ring
       Stack({ alignContent: Alignment.TopEnd }) {
         Row() {
           Image($r('app.media.ic_sync'))
             .width(17)
             .height(17)
-            .fillColor(Palette.textPrimary)
+            .fillColor(this.chaoxingBusy ? Palette.teal : Palette.textPrimary)
             .rotate({ angle: this.chaoxingBusy ? this.syncSpinAngle : 0 })
             .onAppear(() => {
               if (this.chaoxingBusy) {
@@ -3150,17 +3176,27 @@ struct Index {
         .borderRadius(20)
         .clip(true)
         .backgroundEffect(GlassMaterial.pill())
-        .border({ width: 0.9, color: Palette.glassBorderStrong })
+        .border({ width: this.chaoxingBusy ? 0 : 0.9, color: Palette.glassBorderStrong })
         .shadow(Elevation.pill())
         .justifyContent(FlexAlign.Center)
 
-        Row()
-          .width(9)
-          .height(9)
-          .borderRadius(4.5)
-          .backgroundColor(this.statusPillDotColor())
-          .border({ width: 1.5, color: Palette.background })
-          .margin({ top: 1, right: 1 })
+        if (this.chaoxingBusy) {
+          Progress({ value: Math.max(8, this.syncProgressPct), total: 100, type: ProgressType.Ring })
+            .width(40)
+            .height(40)
+            .color(Palette.teal)
+            .backgroundColor(Palette.glassBorderStrong)
+            .style({ strokeWidth: 2.6, shadow: false })
+            .hitTestBehavior(HitTestMode.None)
+        } else {
+          Row()
+            .width(9)
+            .height(9)
+            .borderRadius(4.5)
+            .backgroundColor(this.statusPillDotColor())
+            .border({ width: 1.5, color: Palette.background })
+            .margin({ top: 1, right: 1 })
+        }
       }
       .width(40)
       .height(40)
