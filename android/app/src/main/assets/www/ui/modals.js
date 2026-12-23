@@ -1079,7 +1079,7 @@
           <div class="group-card">
             <div class="setting-row">
               <span class="group-title">隐私合规与关于</span>
-              <span class="setting-desc">v5.0.4 Liquid Glass</span>
+              <span class="setting-desc">v5.0.5 Liquid Glass</span>
             </div>
             <div class="grid-2">
               <button class="btn sm ghost" id="btn-set-privacy">《隐私政策》</button>

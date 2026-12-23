@@ -1,13 +1,13 @@
-# 差点忘了 · HarmonyOS NEXT 版（v3.4.4）
+# 差点忘了 · HarmonyOS NEXT 版（v3.4.5）
 
 > **Apple Studio 冷画布 × 六色流光液态玻璃卡片 × 90° 零闪烁详情展开 × 四槽液态玻璃胶囊 Dock × 单 ArkWeb 同内核学习通只读同步**
 
 - **包名**：`com.chadianwang.reminder`
-- **版本**：`v3.4.4`（`versionCode 3004004`）
+- **版本**：`v3.4.5`（`versionCode 3004005`）
 - **技术栈**：100% ArkTS / ArkUI 原生，兼容 HarmonyOS NEXT API 24+
 - **获取方式**：不分发预签名 HAP 安装包，请使用 **DevEco Studio** 拉取本目录源码配置签名自行构建，或等待后续正式上架 **华为应用市场（AppGallery）**，敬请期待！
 
-## v3.4.4 更新亮点
+## v3.4.5 更新亮点
 
 - **单 ArkWeb 同内核学习通同步加固（`Index.ets` + `ChaoxingService.ets`）**
   - **按 host 隔离路由/反爬 Cookie**：修复 `seedWebViewCookies()` 将 `JSESSIONID` / `route` / `acw_tc` / `acw_sc__v2` 涂抹到全部子域的问题，避免跨子域会话冲突。

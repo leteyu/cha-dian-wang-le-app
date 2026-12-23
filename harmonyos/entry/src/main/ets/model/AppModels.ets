@@ -95,7 +95,7 @@ export interface TaskStats {
   progress: number;
 }
 
-export const APP_VERSION: string = '3.4.4';
+export const APP_VERSION: string = '3.4.5';
 export const APP_STATE_VERSION: number = 7;
 export const TASK_TYPES: string[] = ['作业', '考试', '章节学习', '测验', '讨论', '签到', '通知', '其他'];
 export const LEAD_OPTIONS: number[] = [15, 30, 60, 120, 180];
