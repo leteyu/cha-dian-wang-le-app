@@ -1,5 +1,18 @@
 # 更新日志
 
+## 3.4.4 - 同内核学习通同步加固
+
+- 按 host 隔离路由与反爬 Cookie（`JSESSIONID` / `route` / `acw_tc` / `acw_sc__v2`），不再涂抹到全部子域。
+- 新增 `ensureWebViewAuthCookies()`，扫码/密码/短信登录后非破坏性补种认证 Cookie 到 `WebCookieManager`，保留现有 WAF Cookie。
+- `onHttpErrorReceive` 仅统计 `isMainFrame()` 主文档错误，`onPageBegin` 重置状态码，避免子资源 404 污染主请求状态。
+- 修复 `POST_PREP` 跨域跳转引发的 CORS 失败，并在被安全验证拦截且 0 门课程时明确提示验证状态。
+
+## 3.4.3 - 单 ArkWeb 同内核防 9010 与零闪烁详情展开
+
+- 主页面常驻 `1×1` 隐藏 `Web`（`bgWebController`）注入 `ChaoxingService.ets`，复用 `WebCookieManager`，移除验证前后的 `clearAllCookiesSync()`。
+- `WalletCarouselView.ets` 移除飞行态实时 `backdropBlur(24)`，落地态按需启用模糊并互补交叉溶变，「任务详情与来源」首屏置顶。
+- 统一 6 套玻璃皮肤通透度与 5 级 `@ohos.vibrator` 线性马达震动。
+
 ## 3.4.2 - 按航院通学习通只读逻辑完整重构
 
 - 解析层独立为 `ChaoxingParse.ets`，作业/考试/活动/收件箱规则对齐航院通 Harmony 包 `native.js`（`mobile/chaoxing.py` 手机端实现）。
